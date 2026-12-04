@@ -150,7 +150,7 @@ class _CalendarPageState extends State<CalendarPage> {
                       final item = selectedWorks[i];
                       return Container(
                         margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Theme.of(context).cardColor,
                           borderRadius: BorderRadius.circular(18),
