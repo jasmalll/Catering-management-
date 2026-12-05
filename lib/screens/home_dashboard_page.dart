@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/catering_models.dart';
 import '../providers/catering_provider.dart';
-import '../theme/caterpro_theme_controller.dart';
 import 'calendar_page.dart';
 import 'settings_page.dart';
 
@@ -107,26 +106,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                   ])),
                   _HeaderIcon(icon: Icons.calendar_month_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarPage()))),
                   const SizedBox(width: 8),
-                  Consumer<CaterProThemeController>(builder: (context, controller, _) => _HeaderIcon(
-                    icon: controller.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                    onTap: controller.toggle,
-                    rotationTurns: controller.isDark ? 1 : 0,
-                  )),
-                  const SizedBox(width: 4),
-                  PopupMenuButton<String>(
-                    tooltip: 'Backup & restore',
-                    icon: Icon(Icons.more_horiz_rounded, color: theme.colorScheme.onSurface),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    onSelected: (value) {
-                      if (value == 'backup') provider.exportBackup(context);
-                      if (value == 'restore') provider.restoreBackup(context);
-                      if (value == 'settings') Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()));
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'backup', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.cloud_upload_outlined), title: Text('Export backup'))),
-                      PopupMenuItem(value: 'restore', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_backup_restore_rounded), title: Text('Restore backup'))),
-                      PopupMenuItem(value: 'settings', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_rounded), title: Text('Settings'))),
-                    ],
+                  _HeaderIcon(
+                    icon: Icons.settings_rounded,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())),
                   ),
                 ]),
                 const SizedBox(height: 28),
