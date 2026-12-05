@@ -29,6 +29,12 @@ class CateringProvider extends ChangeNotifier {
         .toList();
 
     notifyListeners();
+    // Rebuild reminders for existing saved works after app start/restore.
+    for (final work in _works) {
+      NotificationService.scheduleWorkReminder(work).catchError((error) {
+        debugPrint('Could not restore reminder for ${work.id}: $error');
+      });
+    }
   }
 
   // --- WORKS CRUD ---

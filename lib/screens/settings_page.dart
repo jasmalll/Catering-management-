@@ -3,6 +3,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../services/notification_service.dart';
+import '../providers/catering_provider.dart';
 import '../theme/caterpro_theme_controller.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -61,6 +62,28 @@ class _SettingsPageState extends State<SettingsPage> {
     await _refresh();
   }
 
+  Future<void> _exportBackup() async {
+    await context.read<CateringProvider>().exportBackup(context);
+  }
+
+  Future<void> _restoreBackup() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Restore backup?'),
+        content: const Text('Restoring replaces the current works and expenses with the data in the selected backup file. Export a backup first if you want to keep the current data.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue')),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await context.read<CateringProvider>().restoreBackup(context);
+      await _refresh();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -99,6 +122,25 @@ class _SettingsPageState extends State<SettingsPage> {
         SizedBox(height: 48, child: OutlinedButton.icon(onPressed: _testNotification, icon: const Icon(Icons.notifications_active_outlined), label: const Text('Send test notification'))),
         const SizedBox(height: 8),
         SizedBox(height: 48, child: FilledButton.tonalIcon(onPressed: _refresh, icon: const Icon(Icons.sync_rounded), label: const Text('Refresh diagnostics'))),
+        const SizedBox(height: 22),
+        _sectionTitle('Data management', 'Keep a safe copy of your business records'),
+        _panel(child: Column(children: [
+          ListTile(
+            leading: Icon(Icons.cloud_upload_outlined, color: theme.colorScheme.primary),
+            title: const Text('Export backup', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text('Create and share a CaterPro JSON backup'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _exportBackup,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: Icon(Icons.settings_backup_restore_rounded, color: theme.colorScheme.primary),
+            title: const Text('Restore backup', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text('Restore works and expenses from a backup file'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _restoreBackup,
+          ),
+        ])),
         const SizedBox(height: 22),
         _sectionTitle('Reminder rule', 'Automatic work notification'),
         _panel(child: ListTile(leading: Icon(Icons.timelapse_rounded, color: theme.colorScheme.primary), title: const Text('12 hours before reporting time', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: const Text('Each work reminder is scheduled using its saved reporting date and time.'))),

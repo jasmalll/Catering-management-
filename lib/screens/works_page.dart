@@ -3,7 +3,6 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import '../providers/catering_provider.dart';
 import '../models/catering_models.dart';
-import '../services/notification_service.dart';
 import '../services/pdf_service.dart';
 import 'calendar_page.dart';
 
@@ -1012,12 +1011,7 @@ class _WorksPageState extends State<WorksPage> {
                         status: isPaid ? 'Paid' : 'Pending',
                       );
 
-                      context.read<CateringProvider>().addWork(newWork);
-                      try {
-                        await NotificationService.scheduleWorkReminder(newWork);
-                      } catch (error) {
-                        debugPrint('Could not schedule new work reminder: $error');
-                      }
+                      await context.read<CateringProvider>().addWork(newWork);
                       if (ctx.mounted) Navigator.pop(ctx);
                     },
                     child: const Text('Save Catering Work', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
@@ -1280,12 +1274,7 @@ class _WorksPageState extends State<WorksPage> {
                         status: isPaid ? 'Paid' : 'Pending',
                       );
 
-                      context.read<CateringProvider>().updateWork(updated);
-                      try {
-                        await NotificationService.scheduleWorkReminder(updated);
-                      } catch (error) {
-                        debugPrint('Could not reschedule work reminder: $error');
-                      }
+                      await context.read<CateringProvider>().updateWork(updated);
                       if (ctx.mounted) Navigator.pop(ctx);
                     },
                     child: const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
@@ -1376,7 +1365,6 @@ class _WorksPageState extends State<WorksPage> {
             ),
             onPressed: () {
               context.read<CateringProvider>().deleteWork(workId);
-              NotificationService.cancelWorkReminder(workId);
               Navigator.pop(ctx);
             },
             child: const Text('Delete', style: TextStyle(color: Colors.white)),

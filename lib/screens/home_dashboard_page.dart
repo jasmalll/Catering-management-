@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/catering_models.dart';
 import '../providers/catering_provider.dart';
-import '../services/notification_service.dart';
 import 'calendar_page.dart';
 import 'settings_page.dart';
 
@@ -107,39 +106,12 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                   ])),
                   _HeaderIcon(icon: Icons.calendar_month_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarPage()))),
                   const SizedBox(width: 4),
-                  PopupMenuButton<String>(
-                    tooltip: 'More options',
-                    icon: Icon(Icons.more_horiz_rounded, color: theme.colorScheme.onSurface),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    onSelected: (value) {
-                      if (value == 'settings') {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()));
-                      }
-                      if (value == 'backup') provider.exportBackup(context);
-                      if (value == 'restore') provider.restoreBackup(context);
-                      if (value == 'test_notification') {
-                        NotificationService.showTestNotificationNow().then((_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Test notification sent. Check your notification panel.')),
-                            );
-                          }
-                        }).catchError((error) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Notification test failed: $error')),
-                            );
-                          }
-                        });
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'settings', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_outlined), title: Text('Settings'))),
-                      PopupMenuDivider(),
-                      PopupMenuItem(value: 'backup', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.cloud_upload_outlined), title: Text('Export backup'))),
-                      PopupMenuItem(value: 'restore', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_backup_restore_rounded), title: Text('Restore backup'))),
-                      PopupMenuItem(value: 'test_notification', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.notifications_active_outlined), title: Text('Send test notification'))),
-                    ],
+                  _HeaderIcon(
+                    icon: Icons.settings_rounded,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SettingsPage()),
+                    ),
                   ),
                 ]),
                 const SizedBox(height: 28),
