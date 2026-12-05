@@ -63,6 +63,10 @@ class NotificationService {
 
     // Remove an older reminder when an existing work is edited/rescheduled.
     await _notificationsPlugin.cancel(notificationId);
+    final trackedIds = (settings.get('notification_scheduled_ids', defaultValue: <dynamic>[]) as List)
+        .map((value) => value.toString()).toSet();
+    trackedIds.remove(notificationId.toString());
+    await settings.put('notification_scheduled_ids', trackedIds.toList());
 
     if (!reminderDateTime.isAfter(DateTime.now())) {
       debugPrint('12-hour reminder time has already passed for work ${work.id}');
@@ -94,6 +98,10 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
+      final ids = (settings.get('notification_scheduled_ids', defaultValue: <dynamic>[]) as List)
+          .map((value) => value.toString()).toSet();
+      ids.add(notificationId.toString());
+      await settings.put('notification_scheduled_ids', ids.toList());
       debugPrint('CaterPro reminder scheduled: $reminderDateTime (IST), id=$notificationId');
     } catch (error, stackTrace) {
       debugPrint('CaterPro reminder scheduling failed: $error');
@@ -138,16 +146,15 @@ class NotificationService {
     return android?.canScheduleExactNotifications();
   }
 
-  static Future<List<PendingNotificationRequest>> pendingRequests() async {
-    if (kIsWeb) return <PendingNotificationRequest>[];
-    return _notificationsPlugin.pendingNotificationRequests();
-  }
-
-  /// Returns scheduled notifications for diagnostics.
+  /// Read our own schedule registry instead of the plugin's native
+  /// pendingNotificationRequests() method. Some Android/plugin combinations
+  /// throw a platform type-parameter exception while decoding that response.
   static Future<int> pendingReminderCount() async {
     if (kIsWeb) return 0;
-    final pending = await _notificationsPlugin.pendingNotificationRequests();
-    return pending.length;
+    final settings = await Hive.openBox('settings_box');
+    final ids = (settings.get('notification_scheduled_ids', defaultValue: <dynamic>[]) as List)
+        .map((value) => value.toString()).toSet();
+    return ids.length;
   }
 
   static DateTime? _reportingDateTime(WorkItem work) {
@@ -185,11 +192,24 @@ class NotificationService {
     );
   }
 
-  static int _notificationId(String workId) =>
-      workId.hashCode.abs() % 100000;
+  // Stable across app launches; String.hashCode is not guaranteed stable.
+  static int _notificationId(String workId) {
+    var hash = 0x811c9dc5;
+    for (final unit in workId.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return hash % 1000000000;
+  }
 
   static Future<void> cancelWorkReminder(String workId) async {
     if (kIsWeb) return;
-    await _notificationsPlugin.cancel(_notificationId(workId));
+    final id = _notificationId(workId);
+    await _notificationsPlugin.cancel(id);
+    final settings = await Hive.openBox('settings_box');
+    final ids = (settings.get('notification_scheduled_ids', defaultValue: <dynamic>[]) as List)
+        .map((value) => value.toString()).toSet();
+    ids.remove(id.toString());
+    await settings.put('notification_scheduled_ids', ids.toList());
   }
 }

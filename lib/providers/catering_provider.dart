@@ -5,6 +5,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import '../models/catering_models.dart';
+import '../services/notification_service.dart';
 
 class CateringProvider extends ChangeNotifier {
   List<WorkItem> _works = [];
@@ -34,6 +35,11 @@ class CateringProvider extends ChangeNotifier {
   Future<void> addWork(WorkItem work) async {
     _works.insert(0, work);
     await _worksBox.put(work.id, work.toMap());
+    try {
+      await NotificationService.scheduleWorkReminder(work);
+    } catch (error) {
+      debugPrint('Work saved, but reminder scheduling failed: $error');
+    }
     notifyListeners();
   }
 
@@ -42,6 +48,11 @@ class CateringProvider extends ChangeNotifier {
     if (index != -1) {
       _works[index] = updatedWork;
       await _worksBox.put(updatedWork.id, updatedWork.toMap());
+      try {
+        await NotificationService.scheduleWorkReminder(updatedWork);
+      } catch (error) {
+        debugPrint('Work updated, but reminder rescheduling failed: $error');
+      }
       notifyListeners();
     }
   }
@@ -49,6 +60,11 @@ class CateringProvider extends ChangeNotifier {
   Future<void> deleteWork(String id) async {
     _works.removeWhere((w) => w.id == id);
     await _worksBox.delete(id);
+    try {
+      await NotificationService.cancelWorkReminder(id);
+    } catch (error) {
+      debugPrint('Work deleted, but reminder cancellation failed: $error');
+    }
     notifyListeners();
   }
 

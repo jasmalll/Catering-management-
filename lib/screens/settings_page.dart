@@ -25,12 +25,12 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _refresh() async {
     try {
-      final pending = await NotificationService.pendingRequests();
+      final pendingCount = await NotificationService.pendingReminderCount();
       final exact = await NotificationService.canScheduleExactAlarms();
       final box = await Hive.openBox('settings_box');
       if (!mounted) return;
       setState(() {
-        _pendingCount = pending.length;
+        _pendingCount = pendingCount;
         _exactAllowed = exact;
         _lastWork = box.get('notification_last_work', defaultValue: 'No work scheduled yet').toString();
         _reporting = _format(box.get('notification_last_reporting')?.toString());
