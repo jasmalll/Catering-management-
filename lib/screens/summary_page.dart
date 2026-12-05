@@ -65,7 +65,7 @@ class _SummaryPageState extends State<SummaryPage> {
           child: ListView(
 
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 88),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
           children: [
             // 1. Consistent Header Row
             Row(
@@ -191,7 +191,7 @@ class _SummaryPageState extends State<SummaryPage> {
 
             // 3. Cash In Hand Hero Card (Emerald Gradient)
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
@@ -539,7 +539,7 @@ class _SummaryPageState extends State<SummaryPage> {
             // 9. DANGER ZONE (Clear All System Records)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: Colors.redAccent.withOpacity(isDark ? 0.08 : 0.05),
                 borderRadius: BorderRadius.circular(22),
@@ -758,7 +758,7 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(20),
@@ -854,7 +854,7 @@ class _EmptyPanel extends StatelessWidget {
         isDark: isDark,
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 18),
             child: Column(
               children: [
                 Icon(icon, size: 30, color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280)),

@@ -16,6 +16,7 @@ class _SettingsPageState extends State<SettingsPage> {
   int _pendingCount = 0;
   bool? _exactAllowed;
   bool _loading = true;
+  bool _diagnosticsExpanded = false;
   String _lastWork = 'No work scheduled yet';
   String _reporting = '—';
   String _reminder = '—';
@@ -34,7 +35,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _pendingCount = pendingCount;
         _exactAllowed = exact;
         _lastWork = box.get('notification_last_work', defaultValue: 'No work scheduled yet').toString();
-        _reporting = _format(box.get('notification_last_reporting')?.toString());
+        _reporting = box.get('notification_last_reporting_label')?.toString() ?? _format(box.get('notification_last_reporting')?.toString());
         _reminder = _format(box.get('notification_last_reminder')?.toString());
         _lastError = box.get('notification_last_error', defaultValue: '').toString();
         _loading = false;
@@ -104,19 +105,19 @@ class _SettingsPageState extends State<SettingsPage> {
         const SizedBox(height: 22),
         _sectionTitle('Notifications', 'Work reminders and delivery diagnostics'),
         _panel(child: Column(children: [
-          _diagnosticRow(Icons.schedule_rounded, 'Scheduled reminders', _loading ? 'Checking…' : '$_pendingCount'),
-          const Divider(height: 1),
-          _diagnosticRow(Icons.event_available_rounded, 'Last scheduled work', _lastWork),
-          const Divider(height: 1),
-          _diagnosticRow(Icons.calendar_today_rounded, 'Reporting date & time', _reporting),
-          const Divider(height: 1),
-          _diagnosticRow(Icons.notifications_active_outlined, 'Reminder date & time', _reminder),
-          const Divider(height: 1),
-          _diagnosticRow(Icons.alarm_on_rounded, 'Exact alarm permission', _loading ? 'Checking…' : _exactAllowed == null ? 'Not available' : _exactAllowed! ? 'Granted' : 'Not granted', valueColor: _exactAllowed == true ? Colors.green : _exactAllowed == false ? Colors.orange : null),
-          if (_lastError.isNotEmpty) ...[
-            const Divider(height: 1),
-            Padding(padding: const EdgeInsets.all(14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.error_outline_rounded, color: Colors.red), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Last scheduling issue', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.red)), const SizedBox(height: 4), SelectableText(_lastError, style: theme.textTheme.bodySmall)]))])),
-          ],
+          InkWell(borderRadius: BorderRadius.circular(18), onTap: () => setState(() => _diagnosticsExpanded = !_diagnosticsExpanded), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17), child: Row(children: [
+            Container(width: 42, height: 42, decoration: BoxDecoration(color: theme.colorScheme.primary.withOpacity(.10), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.notifications_active_rounded, color: theme.colorScheme.primary)),
+            const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Notification diagnostics', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)), const SizedBox(height: 3), Text(_loading ? 'Checking notification status…' : '$_pendingCount scheduled reminder(s)', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))])),
+            AnimatedRotation(turns: _diagnosticsExpanded ? .5 : 0, duration: const Duration(milliseconds: 200), child: const Icon(Icons.keyboard_arrow_down_rounded, size: 28)),
+          ]))),
+          AnimatedCrossFade(firstChild: const SizedBox(width: double.infinity), secondChild: Column(children: [
+            const Divider(height: 1), _diagnosticRow(Icons.schedule_rounded, 'Scheduled reminders', _loading ? 'Checking…' : '$_pendingCount'), const Divider(height: 1),
+            _diagnosticRow(Icons.event_available_rounded, 'Last scheduled work', _lastWork), const Divider(height: 1),
+            _diagnosticRow(Icons.calendar_today_rounded, 'Reporting date & time', _reporting), const Divider(height: 1),
+            _diagnosticRow(Icons.notifications_active_outlined, 'Reminder date & time', _reminder), const Divider(height: 1),
+            _diagnosticRow(Icons.alarm_on_rounded, 'Exact alarm permission', _loading ? 'Checking…' : _exactAllowed == null ? 'Not available' : _exactAllowed! ? 'Granted' : 'Not granted', valueColor: _exactAllowed == true ? Colors.green : _exactAllowed == false ? Colors.orange : null),
+            if (_lastError.isNotEmpty) ...[const Divider(height: 1), Padding(padding: const EdgeInsets.all(14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.error_outline_rounded, color: Colors.red), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Last scheduling issue', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.red)), const SizedBox(height: 4), SelectableText(_lastError, style: theme.textTheme.bodySmall)]))]))],
+          ]), crossFadeState: _diagnosticsExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst, duration: const Duration(milliseconds: 240)),
         ])),
         const SizedBox(height: 12),
         SizedBox(height: 48, child: OutlinedButton.icon(onPressed: _testNotification, icon: const Icon(Icons.notifications_active_outlined), label: const Text('Send test notification'))),
@@ -143,7 +144,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ])),
         const SizedBox(height: 22),
         _sectionTitle('Reminder rule', 'Automatic work notification'),
-        _panel(child: ListTile(leading: Icon(Icons.timelapse_rounded, color: theme.colorScheme.primary), title: const Text('12 hours before reporting time', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: const Text('Each work reminder is scheduled using its saved reporting date and time.'))),
+        _panel(child: ListTile(leading: Icon(Icons.timelapse_rounded, color: theme.colorScheme.primary), title: const Text('8:00 PM on the day before work', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: const Text('A reminder is scheduled the evening before each work date.'))),
         const SizedBox(height: 12),
         Text('If a reminder is not listed, check the work save flow and scheduling error above. Android may also require exact-alarm access on supported versions.', style: theme.textTheme.bodySmall?.copyWith(color: theme.textTheme.bodySmall?.color?.withOpacity(.72))),
       ]),

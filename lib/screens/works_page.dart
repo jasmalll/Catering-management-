@@ -3,11 +3,14 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import '../providers/catering_provider.dart';
 import '../models/catering_models.dart';
+import '../services/notification_service.dart';
 import '../services/pdf_service.dart';
 import 'calendar_page.dart';
+import 'work_details_page.dart';
 
 class WorksPage extends StatefulWidget {
-  const WorksPage({Key? key}) : super(key: key);
+  const WorksPage({Key? key, this.openAddOnLoad = false}) : super(key: key);
+  final bool openAddOnLoad;
 
   @override
   State<WorksPage> createState() => _WorksPageState();
@@ -40,6 +43,7 @@ class _WorksPageState extends State<WorksPage> {
   void initState() {
     super.initState();
     _scrollController.addListener(_handleScroll);
+    if (widget.openAddOnLoad) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _showAddWorkSheet(context); });
   }
 
 
@@ -95,7 +99,7 @@ class _WorksPageState extends State<WorksPage> {
         child: SingleChildScrollView(
           controller: _scrollController,
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 88),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -229,7 +233,7 @@ class _WorksPageState extends State<WorksPage> {
                             },
                           ),
                     border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 15),
                   ),
                 ),
               ),
@@ -407,7 +411,7 @@ class _WorksPageState extends State<WorksPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(22),
@@ -471,9 +475,12 @@ class _WorksPageState extends State<WorksPage> {
         ? (isDark ? const Color(0xFF63E6BE) : const Color(0xFF0D652D))
         : (isDark ? const Color(0xFFFFB74D) : const Color(0xFFB06000));
 
-    return Container(
+    return InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WorkDetailsPage(workId: work.id))),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(22),
@@ -686,7 +693,7 @@ class _WorksPageState extends State<WorksPage> {
           ],
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildCardInfoItem(IconData icon, String text, Color iconColor, Color textColor) {
@@ -712,7 +719,7 @@ class _WorksPageState extends State<WorksPage> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 22),
+          padding: const EdgeInsets.fromLTRB(22, 4, 22, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -851,7 +858,7 @@ class _WorksPageState extends State<WorksPage> {
                           }
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                           decoration: BoxDecoration(
                             color: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
                             border: Border.all(color: scheme.outline.withOpacity(0.35)),
@@ -891,7 +898,7 @@ class _WorksPageState extends State<WorksPage> {
                           }
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                           decoration: BoxDecoration(
                             color: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
                             border: Border.all(color: scheme.outline.withOpacity(0.35)),
@@ -987,7 +994,7 @@ class _WorksPageState extends State<WorksPage> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       elevation: 0,
                     ),
-                    onPressed: () async {
+                    onPressed: () {
                       if (venueController.text.trim().isEmpty) return;
 
                       final total = double.tryParse(amountController.text) ?? 0.0;
@@ -1011,8 +1018,9 @@ class _WorksPageState extends State<WorksPage> {
                         status: isPaid ? 'Paid' : 'Pending',
                       );
 
-                      await context.read<CateringProvider>().addWork(newWork);
-                      if (ctx.mounted) Navigator.pop(ctx);
+                      context.read<CateringProvider>().addWork(newWork);
+                      NotificationService.scheduleWorkReminder(newWork);
+                      Navigator.pop(ctx);
                     },
                     child: const Text('Save Catering Work', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                   ),
@@ -1135,7 +1143,7 @@ class _WorksPageState extends State<WorksPage> {
                           }
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                           decoration: BoxDecoration(
                             color: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
                             border: Border.all(color: scheme.outline.withOpacity(0.35)),
@@ -1169,7 +1177,7 @@ class _WorksPageState extends State<WorksPage> {
                           }
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                           decoration: BoxDecoration(
                             color: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
                             border: Border.all(color: scheme.outline.withOpacity(0.35)),
@@ -1255,7 +1263,7 @@ class _WorksPageState extends State<WorksPage> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       elevation: 0,
                     ),
-                    onPressed: () async {
+                    onPressed: () {
                       final total = double.tryParse(amountController.text) ?? work.amount;
                       final received = double.tryParse(advanceController.text) ?? (work.amount - work.balance);
                       final isPaid = received >= total;
@@ -1274,8 +1282,9 @@ class _WorksPageState extends State<WorksPage> {
                         status: isPaid ? 'Paid' : 'Pending',
                       );
 
-                      await context.read<CateringProvider>().updateWork(updated);
-                      if (ctx.mounted) Navigator.pop(ctx);
+                      context.read<CateringProvider>().updateWork(updated);
+                      NotificationService.scheduleWorkReminder(updated);
+                      Navigator.pop(ctx);
                     },
                     child: const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                   ),
@@ -1310,7 +1319,7 @@ class _WorksPageState extends State<WorksPage> {
         prefixIcon: icon != null ? Icon(icon, size: 18, color: scheme.primary) : null,
         filled: true,
         fillColor: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: scheme.outline.withOpacity(0.35)),
@@ -1365,6 +1374,7 @@ class _WorksPageState extends State<WorksPage> {
             ),
             onPressed: () {
               context.read<CateringProvider>().deleteWork(workId);
+              NotificationService.cancelWorkReminder(workId);
               Navigator.pop(ctx);
             },
             child: const Text('Delete', style: TextStyle(color: Colors.white)),

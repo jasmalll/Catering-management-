@@ -7,8 +7,9 @@ import 'screens/home_dashboard_page.dart';
 import 'screens/works_page.dart';
 import 'screens/expenses_page.dart';
 import 'screens/summary_page.dart';
-import 'screens/calendar_page.dart';
 import 'theme/caterpro_theme_controller.dart';
+import 'app_navigation.dart';
+import 'screens/add_entry_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,7 @@ Future<void> main() async {
   } catch (error) {
     debugPrint('Notification init error: $error');
   }
+  NotificationService.onWorkTap = openWorkDetailsById;
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => CateringProvider()..loadDataFromStorage()),
@@ -42,6 +44,7 @@ class CaterProApp extends StatelessWidget {
         themeMode: controller.themeMode,
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
+        navigatorKey: appNavigatorKey,
         home: const MainNavigationScreen(),
       ),
     );
@@ -69,8 +72,7 @@ class CaterProApp extends StatelessWidget {
       dividerColor: border,
       splashFactory: InkSparkle.splashFactory,
       fontFamily: 'Roboto',
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
       textTheme: ThemeData(brightness: brightness).textTheme.apply(bodyColor: foreground, displayColor: foreground),
       appBarTheme: AppBarTheme(
         backgroundColor: background,
@@ -78,7 +80,7 @@ class CaterProApp extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: TextStyle(color: foreground, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -.65),
+        titleTextStyle: TextStyle(color: foreground, fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: -.65),
       ),
       cardTheme: CardThemeData(
         color: surface,
@@ -86,24 +88,24 @@ class CaterProApp extends StatelessWidget {
         shadowColor: Colors.black.withOpacity(dark ? 0 : .045),
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17), side: BorderSide(color: border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: border)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: dark ? const Color(0xFF1D2B24) : const Color(0xFFF7F9F6),
         hintStyle: TextStyle(color: dark ? const Color(0xFF9BAAA1) : const Color(0xFF89968D), fontSize: 14),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: scheme.primary, width: 1.4)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: border)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: scheme.primary, width: 1.6)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(backgroundColor: scheme.primary, foregroundColor: dark ? const Color(0xFF102219) : Colors.white, elevation: 4),
       elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(
         backgroundColor: scheme.primary,
         foregroundColor: dark ? const Color(0xFF102219) : Colors.white,
-        minimumSize: const Size(0, 42),
+        minimumSize: const Size(0, 50),
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(fontWeight: FontWeight.w800),
       )),
       snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
@@ -119,61 +121,46 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
-  final List<Widget> _pages = const [HomeDashboardPage(), WorksPage(), ExpensesPage(), SummaryPage(), CalendarPage()];
-  static const _items = <({IconData icon, IconData active, String label})>[
-    (icon: Icons.space_dashboard_outlined, active: Icons.space_dashboard_rounded, label: 'Home'),
-    (icon: Icons.event_note_outlined, active: Icons.event_note_rounded, label: 'Works'),
-    (icon: Icons.receipt_long_outlined, active: Icons.receipt_long_rounded, label: 'Expenses'),
-    (icon: Icons.insights_outlined, active: Icons.insights_rounded, label: 'Reports'),
-    (icon: Icons.calendar_month_outlined, active: Icons.calendar_month_rounded, label: 'Calendar'),
-  ];
+  final List<Widget> _pages = const [HomeDashboardPage(), WorksPage(), ExpensesPage(), SummaryPage()];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final id = pendingNotificationWorkId;
+      if (id != null) { pendingNotificationWorkId = null; openWorkDetailsById(id); }
+    });
+  }
+
+  void _openAdd() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddEntryPage()));
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final entries = <({IconData icon, String label, int page})>[
+      (icon: Icons.space_dashboard_rounded, label: 'Dashboard', page: 0),
+      (icon: Icons.event_note_rounded, label: 'Work', page: 1),
+      (icon: Icons.receipt_long_rounded, label: 'Expenses', page: 2),
+      (icon: Icons.insights_rounded, label: 'Reports', page: 3),
+    ];
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-          padding: const EdgeInsets.fromLTRB(5, 5, 5, 5),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: theme.dividerColor),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(dark ? .22 : .075), blurRadius: 30, offset: const Offset(0, 9))],
-          ),
-          child: Row(children: List.generate(_items.length, (index) {
-            final item = _items[index];
-            final selected = index == _currentIndex;
-            final activeColor = theme.colorScheme.primary;
-            return Expanded(child: Semantics(
-              button: true,
-              selected: selected,
-              label: item.label,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => setState(() => _currentIndex = index),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutCubic,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  decoration: BoxDecoration(color: selected ? activeColor.withOpacity(dark ? .18 : .09) : Colors.transparent, borderRadius: BorderRadius.circular(16)),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    AnimatedScale(scale: selected ? 1.13 : 1, duration: const Duration(milliseconds: 260), curve: Curves.easeOutBack,
-                      child: Icon(selected ? item.active : item.icon, size: 20, color: selected ? activeColor : theme.colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 3),
-                    AnimatedDefaultTextStyle(duration: const Duration(milliseconds: 220), style: TextStyle(fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600, color: selected ? activeColor : theme.colorScheme.onSurfaceVariant), child: Text(item.label)),
-                  ]),
-                ),
-              ),
-            ));
-          })),
-        ),
-      ),
+      bottomNavigationBar: SafeArea(top: false, child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10), padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+        decoration: BoxDecoration(color: theme.cardColor, borderRadius: BorderRadius.circular(25), border: Border.all(color: theme.dividerColor), boxShadow: [BoxShadow(color: Colors.black.withOpacity(dark ? .2 : .07), blurRadius: 24, offset: const Offset(0, 7))]),
+        child: Row(children: [
+          for (var i = 0; i < 2; i++) Expanded(child: _navItem(theme, entries[i].icon, entries[i].label, entries[i].page)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Material(color: theme.colorScheme.primary, shape: const CircleBorder(), elevation: 3, child: InkWell(customBorder: const CircleBorder(), onTap: _openAdd, child: const SizedBox(width: 54, height: 54, child: Icon(Icons.add_rounded, color: Colors.white, size: 31))))),
+          for (var i = 2; i < 4; i++) Expanded(child: _navItem(theme, entries[i].icon, entries[i].label, entries[i].page)),
+        ]),
+      )),
     );
+  }
+
+  Widget _navItem(ThemeData theme, IconData icon, String label, int page) {
+    final selected = _currentIndex == page;
+    final color = selected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant;
+    return InkWell(borderRadius: BorderRadius.circular(18), onTap: () => setState(() => _currentIndex = page), child: AnimatedContainer(duration: const Duration(milliseconds: 220), padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2), decoration: BoxDecoration(color: selected ? color.withOpacity(.09) : Colors.transparent, borderRadius: BorderRadius.circular(18)), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 22, color: color), const SizedBox(height: 4), Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.5, fontWeight: selected ? FontWeight.w900 : FontWeight.w600, color: color))])));
   }
 }

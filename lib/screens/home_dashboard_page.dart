@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/catering_models.dart';
 import '../providers/catering_provider.dart';
+import '../theme/caterpro_theme_controller.dart';
 import 'calendar_page.dart';
 import 'settings_page.dart';
 
@@ -82,7 +83,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
           physics: const BouncingScrollPhysics(),
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
               sliver: SliverList(delegate: SliverChildListDelegate([
                 Row(children: [
                   Container(
@@ -105,13 +106,27 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                     Text('Catering business, under control', style: theme.textTheme.bodySmall?.copyWith(color: theme.textTheme.bodySmall?.color?.withOpacity(.68))),
                   ])),
                   _HeaderIcon(icon: Icons.calendar_month_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarPage()))),
+                  const SizedBox(width: 8),
+                  Consumer<CaterProThemeController>(builder: (context, controller, _) => _HeaderIcon(
+                    icon: controller.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                    onTap: controller.toggle,
+                    rotationTurns: controller.isDark ? 1 : 0,
+                  )),
                   const SizedBox(width: 4),
-                  _HeaderIcon(
-                    icon: Icons.settings_rounded,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SettingsPage()),
-                    ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Backup & restore',
+                    icon: Icon(Icons.more_horiz_rounded, color: theme.colorScheme.onSurface),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    onSelected: (value) {
+                      if (value == 'backup') provider.exportBackup(context);
+                      if (value == 'restore') provider.restoreBackup(context);
+                      if (value == 'settings') Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()));
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'backup', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.cloud_upload_outlined), title: Text('Export backup'))),
+                      PopupMenuItem(value: 'restore', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_backup_restore_rounded), title: Text('Restore backup'))),
+                      PopupMenuItem(value: 'settings', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_rounded), title: Text('Settings'))),
+                    ],
                   ),
                 ]),
                 const SizedBox(height: 28),
@@ -121,7 +136,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                 const SizedBox(height: 20),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF17394A), Color(0xFF102630)]),
                     borderRadius: BorderRadius.circular(26),
@@ -200,7 +215,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                 ]),
                 const SizedBox(height: 13),
                 if (recentWorks.isEmpty)
-                  _SurfaceCard(child: Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Center(child: Column(children: [
+                  _SurfaceCard(child: Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Column(children: [
                     Container(width: 56, height: 56, decoration: BoxDecoration(color: colors.primary.withOpacity(.09), shape: BoxShape.circle), child: Icon(Icons.event_note_rounded, color: colors.primary, size: 26)),
                     const SizedBox(height: 12),
                     Text('Your next event starts here', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
@@ -366,14 +381,14 @@ class _SnapshotCard extends StatelessWidget {
   const _SnapshotCard({required this.title, required this.value, required this.icon, required this.tint, this.footnote});
   final String title; final String value; final IconData icon; final Color tint; final String? footnote;
   @override
-  Widget build(BuildContext context) => _SurfaceCard(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+  Widget build(BuildContext context) => _SurfaceCard(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
     Row(children: [Container(width: 34, height: 34, decoration: BoxDecoration(color: tint.withOpacity(.11), borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: tint, size: 18)), const Spacer(), if (footnote != null) Text(footnote!, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(.65))) ]),
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(.72))), const SizedBox(height: 4), FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: -.7))) ]),
   ]));
 }
 
 class _SurfaceCard extends StatelessWidget {
-  const _SurfaceCard({required this.child, this.padding = const EdgeInsets.all(12)});
+  const _SurfaceCard({required this.child, this.padding = const EdgeInsets.all(18)});
   final Widget child; final EdgeInsets padding;
   @override
   Widget build(BuildContext context) => Container(padding: padding, decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(22), border: Border.all(color: Theme.of(context).dividerColor)), child: child);
@@ -394,7 +409,7 @@ class _RecentWorkCard extends StatelessWidget {
     final theme = Theme.of(context);
     final paidColor = const Color(0xFF16865B);
     final statusColor = work.isPaid ? paidColor : const Color(0xFFD99A35);
-    return Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: theme.cardColor, borderRadius: BorderRadius.circular(20), border: Border.all(color: theme.dividerColor)), child: Row(children: [
+    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: theme.cardColor, borderRadius: BorderRadius.circular(20), border: Border.all(color: theme.dividerColor)), child: Row(children: [
       Container(width: 46, height: 46, decoration: BoxDecoration(color: theme.colorScheme.primary.withOpacity(.09), borderRadius: BorderRadius.circular(15)), child: Icon(work.icon, color: theme.colorScheme.primary, size: 22)),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
