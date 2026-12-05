@@ -74,7 +74,12 @@ class NotificationService {
       return;
     }
 
-    const details = NotificationDetails(
+    final notificationBody =
+        'Site Name: ${work.venue}\n'
+        'Place: ${work.location}\n'
+        'Reporting Time: ⏰ ${work.reportingTime}';
+
+    final details = NotificationDetails(
       android: AndroidNotificationDetails(
         'caterpro_work_reminders',
         'Work Reminders',
@@ -84,6 +89,11 @@ class NotificationService {
         priority: Priority.high,
         playSound: true,
         enableVibration: true,
+        styleInformation: BigTextStyleInformation(
+          notificationBody,
+          contentTitle: 'Work Reminder',
+          summaryText: 'CaterPro',
+        ),
       ),
     );
 
@@ -91,7 +101,7 @@ class NotificationService {
       await _notificationsPlugin.zonedSchedule(
         notificationId,
         'CaterPro – Work Reminder',
-        '${work.venue} (${work.location})\nReporting: ${work.reportingTime}\nYour work is in 12 hours.',
+        notificationBody,
         tz.TZDateTime.from(reminderDateTime, tz.local),
         details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
