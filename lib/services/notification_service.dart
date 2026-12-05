@@ -94,19 +94,38 @@ class NotificationService {
   }
 
   static DateTime? _reportingDateTime(WorkItem work) {
-    try {
-      // WorkItem.date stores the event date; reportingTime is saved as e.g. 07:00 AM.
-      final parsedTime = DateFormat('hh:mm a').parseStrict(work.reportingTime.trim());
-      return DateTime(
-        work.date.year,
-        work.date.month,
-        work.date.day,
-        parsedTime.hour,
-        parsedTime.minute,
-      );
-    } catch (_) {
+    final value = work.reportingTime.trim();
+    DateTime? parsedTime;
+
+    // TimeOfDay.format(context) may save `7:00 AM` (one-digit hour),
+    // `07:00 AM`, or a 24-hour value such as `19:00`, depending on locale
+    // and the device's time-format setting. Accept all common formats.
+    for (final format in <DateFormat>[
+      DateFormat('h:mm a'),
+      DateFormat('hh:mm a'),
+      DateFormat('H:mm'),
+      DateFormat('HH:mm'),
+    ]) {
+      try {
+        parsedTime = format.parse(value);
+        break;
+      } catch (_) {
+        // Try the next supported format.
+      }
+    }
+
+    if (parsedTime == null) {
+      debugPrint('Unsupported reporting time format: "$value"');
       return null;
     }
+
+    return DateTime(
+      work.date.year,
+      work.date.month,
+      work.date.day,
+      parsedTime.hour,
+      parsedTime.minute,
+    );
   }
 
   static int _notificationId(String workId) =>
