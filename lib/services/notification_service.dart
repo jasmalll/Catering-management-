@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../models/catering_models.dart';
@@ -47,17 +48,25 @@ class NotificationService {
     final reportingDateTime = _reportingDateTime(work);
     if (reportingDateTime == null) {
       debugPrint('Could not parse reporting time: ${work.reportingTime}');
+      final settings = await Hive.openBox('settings_box');
+      await settings.put('notification_last_error', 'Could not parse reporting time: ${work.reportingTime}');
       return;
     }
 
     final reminderDateTime = reportingDateTime.subtract(const Duration(hours: 12));
     final notificationId = _notificationId(work.id);
+    final settings = await Hive.openBox('settings_box');
+    await settings.put('notification_last_work', work.venue);
+    await settings.put('notification_last_reporting', reportingDateTime.toIso8601String());
+    await settings.put('notification_last_reminder', reminderDateTime.toIso8601String());
+    await settings.put('notification_last_error', '');
 
     // Remove an older reminder when an existing work is edited/rescheduled.
     await _notificationsPlugin.cancel(notificationId);
 
     if (!reminderDateTime.isAfter(DateTime.now())) {
       debugPrint('12-hour reminder time has already passed for work ${work.id}');
+      await settings.put('notification_last_error', 'Reminder time has already passed.');
       return;
     }
 
@@ -89,6 +98,8 @@ class NotificationService {
     } catch (error, stackTrace) {
       debugPrint('CaterPro reminder scheduling failed: $error');
       debugPrintStack(stackTrace: stackTrace);
+      final settings = await Hive.openBox('settings_box');
+      await settings.put('notification_last_error', error.toString());
       rethrow;
     }
   }
@@ -118,6 +129,18 @@ class NotificationService {
       details,
     );
     debugPrint('CaterPro immediate test notification sent.');
+  }
+
+
+  static Future<bool?> canScheduleExactAlarms() async {
+    if (kIsWeb) return null;
+    final android = _notificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    return android?.canScheduleExactNotifications();
+  }
+
+  static Future<List<PendingNotificationRequest>> pendingRequests() async {
+    if (kIsWeb) return <PendingNotificationRequest>[];
+    return _notificationsPlugin.pendingNotificationRequests();
   }
 
   /// Returns scheduled notifications for diagnostics.

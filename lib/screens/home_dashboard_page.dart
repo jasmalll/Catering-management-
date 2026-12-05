@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/catering_models.dart';
 import '../providers/catering_provider.dart';
-import '../theme/caterpro_theme_controller.dart';
 import '../services/notification_service.dart';
 import 'calendar_page.dart';
+import 'settings_page.dart';
 
 class HomeDashboardPage extends StatefulWidget {
   const HomeDashboardPage({super.key});
@@ -106,18 +106,15 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                     Text('Catering business, under control', style: theme.textTheme.bodySmall?.copyWith(color: theme.textTheme.bodySmall?.color?.withOpacity(.68))),
                   ])),
                   _HeaderIcon(icon: Icons.calendar_month_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarPage()))),
-                  const SizedBox(width: 8),
-                  Consumer<CaterProThemeController>(builder: (context, controller, _) => _HeaderIcon(
-                    icon: controller.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                    onTap: controller.toggle,
-                    rotationTurns: controller.isDark ? 1 : 0,
-                  )),
                   const SizedBox(width: 4),
                   PopupMenuButton<String>(
-                    tooltip: 'Backup & restore',
+                    tooltip: 'More options',
                     icon: Icon(Icons.more_horiz_rounded, color: theme.colorScheme.onSurface),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     onSelected: (value) {
+                      if (value == 'settings') {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()));
+                      }
                       if (value == 'backup') provider.exportBackup(context);
                       if (value == 'restore') provider.restoreBackup(context);
                       if (value == 'test_notification') {
@@ -137,6 +134,8 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                       }
                     },
                     itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'settings', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_outlined), title: Text('Settings'))),
+                      PopupMenuDivider(),
                       PopupMenuItem(value: 'backup', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.cloud_upload_outlined), title: Text('Export backup'))),
                       PopupMenuItem(value: 'restore', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_backup_restore_rounded), title: Text('Restore backup'))),
                       PopupMenuItem(value: 'test_notification', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.notifications_active_outlined), title: Text('Send test notification'))),
