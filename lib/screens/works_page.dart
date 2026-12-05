@@ -988,7 +988,7 @@ class _WorksPageState extends State<WorksPage> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       elevation: 0,
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       if (venueController.text.trim().isEmpty) return;
 
                       final total = double.tryParse(amountController.text) ?? 0.0;
@@ -1013,8 +1013,12 @@ class _WorksPageState extends State<WorksPage> {
                       );
 
                       context.read<CateringProvider>().addWork(newWork);
-                      NotificationService.scheduleWorkReminder(newWork);
-                      Navigator.pop(ctx);
+                      try {
+                        await NotificationService.scheduleWorkReminder(newWork);
+                      } catch (error) {
+                        debugPrint('Could not schedule new work reminder: $error');
+                      }
+                      if (ctx.mounted) Navigator.pop(ctx);
                     },
                     child: const Text('Save Catering Work', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                   ),
@@ -1257,7 +1261,7 @@ class _WorksPageState extends State<WorksPage> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       elevation: 0,
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       final total = double.tryParse(amountController.text) ?? work.amount;
                       final received = double.tryParse(advanceController.text) ?? (work.amount - work.balance);
                       final isPaid = received >= total;
@@ -1277,8 +1281,12 @@ class _WorksPageState extends State<WorksPage> {
                       );
 
                       context.read<CateringProvider>().updateWork(updated);
-                      NotificationService.scheduleWorkReminder(updated);
-                      Navigator.pop(ctx);
+                      try {
+                        await NotificationService.scheduleWorkReminder(updated);
+                      } catch (error) {
+                        debugPrint('Could not reschedule work reminder: $error');
+                      }
+                      if (ctx.mounted) Navigator.pop(ctx);
                     },
                     child: const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                   ),

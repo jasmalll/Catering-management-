@@ -23,6 +23,8 @@ class NotificationService {
     if (kIsWeb) return;
 
     tz.initializeTimeZones();
+    // CaterPro is currently configured for India Standard Time.
+    tz.setLocalLocation(tz.getLocation('Asia/Kolkata'));
 
     const initializationSettings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -72,16 +74,23 @@ class NotificationService {
       ),
     );
 
-    await _notificationsPlugin.zonedSchedule(
-      notificationId,
-      'CaterPro – Work Reminder',
-      '${work.venue} (${work.location})\nReporting: ${work.reportingTime}\nYour work is in 12 hours.',
-      tz.TZDateTime.from(reminderDateTime, tz.local),
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-    );
+    try {
+      await _notificationsPlugin.zonedSchedule(
+        notificationId,
+        'CaterPro – Work Reminder',
+        '${work.venue} (${work.location})\nReporting: ${work.reportingTime}\nYour work is in 12 hours.',
+        tz.TZDateTime.from(reminderDateTime, tz.local),
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      debugPrint('CaterPro reminder scheduled: $reminderDateTime (IST), id=$notificationId');
+    } catch (error, stackTrace) {
+      debugPrint('CaterPro reminder scheduling failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
   }
 
   static DateTime? _reportingDateTime(WorkItem work) {
