@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/catering_models.dart';
 import '../providers/catering_provider.dart';
 import '../theme/caterpro_theme_controller.dart';
+import '../services/notification_service.dart';
 import 'calendar_page.dart';
 
 class HomeDashboardPage extends StatefulWidget {
@@ -119,10 +120,26 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                     onSelected: (value) {
                       if (value == 'backup') provider.exportBackup(context);
                       if (value == 'restore') provider.restoreBackup(context);
+                      if (value == 'test_notification') {
+                        NotificationService.showTestNotificationNow().then((_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Test notification sent. Check your notification panel.')),
+                            );
+                          }
+                        }).catchError((error) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Notification test failed: $error')),
+                            );
+                          }
+                        });
+                      }
                     },
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'backup', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.cloud_upload_outlined), title: Text('Export backup'))),
                       PopupMenuItem(value: 'restore', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.settings_backup_restore_rounded), title: Text('Restore backup'))),
+                      PopupMenuItem(value: 'test_notification', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.notifications_active_outlined), title: Text('Send test notification'))),
                     ],
                   ),
                 ]),

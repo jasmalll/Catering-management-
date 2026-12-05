@@ -93,6 +93,40 @@ class NotificationService {
     }
   }
 
+
+  /// Sends an immediate diagnostic notification to verify Android delivery.
+  static Future<void> showTestNotificationNow() async {
+    if (kIsWeb) return;
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'caterpro_work_reminders',
+        'Work Reminders',
+        channelDescription:
+            'Reminders 12 hours before the reporting time for each work',
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+      ),
+    );
+
+    await _notificationsPlugin.show(
+      987654,
+      'CaterPro test notification',
+      'Notifications are reaching your phone. Work reminders can now be tested separately.',
+      details,
+    );
+    debugPrint('CaterPro immediate test notification sent.');
+  }
+
+  /// Returns scheduled notifications for diagnostics.
+  static Future<int> pendingReminderCount() async {
+    if (kIsWeb) return 0;
+    final pending = await _notificationsPlugin.pendingNotificationRequests();
+    return pending.length;
+  }
+
   static DateTime? _reportingDateTime(WorkItem work) {
     final value = work.reportingTime.trim();
     DateTime? parsedTime;
