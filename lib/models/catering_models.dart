@@ -14,6 +14,12 @@ class WorkItem {
   final double balance;
   final bool isPaid;
   final String status;
+  // Optional billing breakdown fields; defaults keep older Hive records compatible.
+  final double wage;
+  final double kilometers;
+  final double taAmount;
+  final int platesBox;
+  final double otherCharges;
 
   WorkItem({
     required this.id,
@@ -29,6 +35,11 @@ class WorkItem {
     required this.balance,
     required this.isPaid,
     required this.status,
+    this.wage = 0,
+    this.kilometers = 0,
+    this.taAmount = 0,
+    this.platesBox = 0,
+    this.otherCharges = 0,
   });
 
   String get dateText => '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
@@ -63,6 +74,11 @@ class WorkItem {
       'balance': balance,
       'isPaid': isPaid,
       'status': status,
+      'wage': wage,
+      'kilometers': kilometers,
+      'taAmount': taAmount,
+      'platesBox': platesBox,
+      'otherCharges': otherCharges,
     };
   }
 
@@ -81,6 +97,11 @@ class WorkItem {
       balance: (map['balance'] as num?)?.toDouble() ?? 0.0,
       isPaid: map['isPaid'] ?? false,
       status: map['status'] ?? 'Pending',
+      wage: (map['wage'] as num?)?.toDouble() ?? 0.0,
+      kilometers: (map['kilometers'] as num?)?.toDouble() ?? 0.0,
+      taAmount: (map['taAmount'] as num?)?.toDouble() ?? 0.0,
+      platesBox: (map['platesBox'] as num?)?.toInt() ?? 0,
+      otherCharges: (map['otherCharges'] as num?)?.toDouble() ?? 0.0,
     );
   }
 
@@ -98,6 +119,11 @@ class WorkItem {
     double? balance,
     bool? isPaid,
     String? status,
+    double? wage,
+    double? kilometers,
+    double? taAmount,
+    int? platesBox,
+    double? otherCharges,
   }) {
     return WorkItem(
       id: id ?? this.id,
@@ -113,6 +139,11 @@ class WorkItem {
       balance: balance ?? this.balance,
       isPaid: isPaid ?? this.isPaid,
       status: status ?? this.status,
+      wage: wage ?? this.wage,
+      kilometers: kilometers ?? this.kilometers,
+      taAmount: taAmount ?? this.taAmount,
+      platesBox: platesBox ?? this.platesBox,
+      otherCharges: otherCharges ?? this.otherCharges,
     );
   }
 }

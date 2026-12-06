@@ -84,21 +84,6 @@ class _ExpensesPageState extends State<ExpensesPage> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
 
-      floatingActionButton: AnimatedScale(
-        scale: _showFab ? 1 : 0,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        child: FloatingActionButton.extended(
-
-        elevation: 4,
-        backgroundColor: scheme.primary,
-        foregroundColor: isDark ? Colors.black : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        icon: const Icon(Icons.add_rounded, size: 22),
-        label: const Text('Add Expense', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-        onPressed: () => _showAddExpenseSheet(context),
-        ),
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
 
@@ -401,7 +386,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
                       Text(
                         searchQuery.isNotEmpty
                             ? 'Try another search keyword.'
-                            : 'Tap Add Expense to log your first expenditure.',
+                            : 'Tap the + button below to add your first expense.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: muted),
                       ),

@@ -80,21 +80,6 @@ class _WorksPageState extends State<WorksPage> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
 
-      floatingActionButton: AnimatedScale(
-        scale: _showFab ? 1 : 0,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        child: FloatingActionButton.extended(
-
-        elevation: 4,
-        backgroundColor: scheme.primary,
-        foregroundColor: isDark ? Colors.black : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        icon: const Icon(Icons.add_rounded, size: 22),
-        label: const Text('Add Work', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-        onPressed: () => _showAddWorkSheet(context),
-        ),
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
           controller: _scrollController,
@@ -384,7 +369,7 @@ class _WorksPageState extends State<WorksPage> {
                       Text(
                         searchQuery.isNotEmpty
                             ? 'Try another search keyword.'
-                            : 'Tap Add Work to create your first booking.',
+                            : 'Tap the + button below to create your first booking.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: muted),
                       ),
