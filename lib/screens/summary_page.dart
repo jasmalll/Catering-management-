@@ -2,12 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/catering_provider.dart';
 import '../services/pdf_service.dart';
+import '../theme/cp_design.dart';
+import '../widgets/cp_widgets.dart';
 
 class SummaryPage extends StatefulWidget {
   const SummaryPage({super.key});
 
   @override
   State<SummaryPage> createState() => _SummaryPageState();
+}
+
+class _MonthPoint {
+  const _MonthPoint(this.month, this.income, this.expenses);
+  final DateTime month;
+  final double income, expenses;
 }
 
 class _SummaryPageState extends State<SummaryPage> {
@@ -20,27 +28,27 @@ class _SummaryPageState extends State<SummaryPage> {
     selectedMonth = DateTime(now.year, now.month, 1);
   }
 
-  String get monthLabel {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    return '${months[selectedMonth.month - 1]} ${selectedMonth.year}';
-  }
+  String get monthLabel => '${cpMonths[selectedMonth.month - 1]} ${selectedMonth.year}';
 
-  String money(double value) => '₹${value.toStringAsFixed(0)}';
+  String money(double value) => cpMoney(value);
+
+  bool _sameMonth(DateTime d, DateTime m) => d.year == m.year && d.month == m.month;
+
+  /// Same formulas as the monthly report: income = sum of amounts, expenses = sum of expense amounts.
+  _MonthPoint _pointFor(CateringProvider provider, DateTime m) {
+    final income = provider.works.where((w) => _sameMonth(w.date, m)).fold<double>(0, (sum, w) => sum + w.amount);
+    final expenses = provider.expenses.where((e) => _sameMonth(e.date, m)).fold<double>(0, (sum, e) => sum + e.amount);
+    return _MonthPoint(m, income, expenses);
+  }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CateringProvider>();
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final muted = isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+    final p = CpPalette.of(context);
 
-    final monthlyWorks = provider.works.where((w) => w.date.year == selectedMonth.year && w.date.month == selectedMonth.month).toList()
+    final monthlyWorks = provider.works.where((w) => _sameMonth(w.date, selectedMonth)).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
-    final monthlyExpenses = provider.expenses.where((e) => e.date.year == selectedMonth.year && e.date.month == selectedMonth.month).toList()
+    final monthlyExpenses = provider.expenses.where((e) => _sameMonth(e.date, selectedMonth)).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
     final totalIncome = monthlyWorks.fold<double>(0, (sum, w) => sum + w.amount);
@@ -50,581 +58,293 @@ class _SummaryPageState extends State<SummaryPage> {
     final netSavings = totalReceived - totalExpenses;
     final progress = totalIncome > 0 ? (totalReceived / totalIncome).clamp(0.0, 1.0) : 0.0;
 
+    // Trend: six months ending at the selected month, and comparison with the previous month.
+    final trend = [for (var i = 5; i >= 0; i--) _pointFor(provider, DateTime(selectedMonth.year, selectedMonth.month - i, 1))];
+    final previous = trend[4];
+    final trendHasData = trend.any((t) => t.income > 0 || t.expenses > 0);
+
+    // Expense categories for the selected month.
+    final categoryTotals = <String, double>{};
+    for (final e in monthlyExpenses) {
+      final key = e.category.trim().isEmpty ? 'Other' : e.category.trim();
+      categoryTotals[key] = (categoryTotals[key] ?? 0) + e.amount;
+    }
+    final categories = categoryTotals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+
+    void exportMonthly() => PdfService.exportMonthlyReport(
+          monthLabel: monthLabel,
+          totalIncome: totalIncome,
+          totalExpenses: totalExpenses,
+          netSavings: netSavings,
+          works: monthlyWorks,
+          expenses: monthlyExpenses,
+        );
+
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeOutCubic,
-          builder: (context, value, child) => Opacity(
-            opacity: value,
-            child: Transform.translate(offset: Offset(0, 16 * (1 - value)), child: child),
+        bottom: false,
+        child: Column(children: [
+          CpPageHeader(
+            title: 'Reports',
+            subtitle: 'Income, collections and expenses',
+            actions: [CpIconButton(icon: Icons.picture_as_pdf_outlined, tooltip: 'Export PDF report', onTap: exportMonthly)],
           ),
-          child: ListView(
-
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-          children: [
-            // 1. Consistent Header Row
-            Row(
+          Expanded(
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(CpSpace.pagePad, 0, CpSpace.pagePad, 32),
               children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: colors.primary.withOpacity(isDark ? 0.18 : 0.12),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(Icons.insights_rounded, color: colors.primary, size: 24),
+                // Month selector
+                CpCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  child: Row(children: [
+                    IconButton(tooltip: 'Previous month', icon: const Icon(Icons.chevron_left_rounded), onPressed: () => setState(() => selectedMonth = DateTime(selectedMonth.year, selectedMonth.month - 1, 1))),
+                    Expanded(child: Column(children: [
+                      Text(monthLabel, style: CpText.h2(context)),
+                      const SizedBox(height: 4),
+                      Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
+                        CpChip(label: '${monthlyWorks.length} works', tone: CpTone.brand, dot: false),
+                        CpChip(label: '${monthlyExpenses.length} expenses', tone: CpTone.danger, dot: false),
+                      ]),
+                    ])),
+                    IconButton(tooltip: 'Next month', icon: const Icon(Icons.chevron_right_rounded), onPressed: () => setState(() => selectedMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 1))),
+                  ]),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Financial reports',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.6,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Track income, collections and expenses',
-                        style: TextStyle(fontSize: 13, color: muted),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colors.outline.withOpacity(0.35)),
-                  ),
-                  child: IconButton(
-                    tooltip: 'Export PDF Report',
-                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
-                    color: colors.onSurface,
-                    onPressed: () => PdfService.exportMonthlyReport(
-                      monthLabel: monthLabel,
-                      totalIncome: totalIncome,
-                      totalExpenses: totalExpenses,
-                      netSavings: netSavings,
-                      works: monthlyWorks,
-                      expenses: monthlyExpenses,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
+                const SizedBox(height: CpSpace.l),
 
-            // 2. Month Selector Card
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: colors.outline.withOpacity(0.35)),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Previous month',
-                    icon: const Icon(Icons.chevron_left_rounded, size: 22),
-                    onPressed: () => setState(() => selectedMonth = DateTime(selectedMonth.year, selectedMonth.month - 1, 1)),
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          monthLabel,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: colors.onSurface),
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: colors.primary.withOpacity(isDark ? 0.2 : 0.1),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                '${monthlyWorks.length} works',
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: colors.primary),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.redAccent.withOpacity(isDark ? 0.2 : 0.1),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                '${monthlyExpenses.length} expenses',
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFFFF8A80) : Colors.redAccent),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Next month',
-                    icon: const Icon(Icons.chevron_right_rounded, size: 22),
-                    onPressed: () => setState(() => selectedMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 1)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // 3. Cash In Hand Hero Card (Emerald Gradient)
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF0C4032), Color(0xFF166F50)],
-                ),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: isDark
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: const Color(0xFF0C4032).withOpacity(0.25),
-                          blurRadius: 16,
-                          offset: const Offset(0, 8),
-                        )
-                      ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'CASH IN HAND',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.75),
-                      fontSize: 11,
-                      letterSpacing: 1.4,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    money(netSavings),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 34,
-                      letterSpacing: -1,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Received collections minus recorded expenses',
-                    style: TextStyle(color: Colors.white.withOpacity(0.72), fontSize: 12),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(height: 1, color: Colors.white.withOpacity(0.18)),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _HeroValue(
-                          label: 'Received',
-                          value: money(totalReceived),
-                          icon: Icons.south_west_rounded,
-                          tint: const Color(0xFF83E0B4),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _HeroValue(
-                          label: 'Pending',
-                          value: money(totalPending),
-                          icon: Icons.schedule_rounded,
-                          tint: const Color(0xFFFFD18A),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-            // 4. Monthly Overview (2x2 Grid)
-            Text(
-              'Monthly overview',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: colors.onSurface),
-            ),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.45,
-              children: [
-                _MetricCard(
-                  title: 'Total income',
-                  value: money(totalIncome),
-                  icon: Icons.account_balance_wallet_rounded,
-                  iconBg: Colors.teal.withOpacity(0.12),
-                  iconColor: Colors.teal,
-                  isDark: isDark,
-                ),
-                _MetricCard(
-                  title: 'Expenses',
-                  value: money(totalExpenses),
-                  icon: Icons.receipt_long_rounded,
-                  iconBg: Colors.redAccent.withOpacity(0.12),
-                  iconColor: Colors.redAccent,
-                  isDark: isDark,
-                ),
-                _MetricCard(
-                  title: 'Cash in hand',
-                  value: money(netSavings),
-                  icon: Icons.savings_rounded,
-                  iconBg: (netSavings >= 0 ? Colors.green : Colors.redAccent).withOpacity(0.12),
-                  iconColor: netSavings >= 0 ? Colors.green : Colors.redAccent,
-                  isDark: isDark,
-                ),
-                _MetricCard(
-                  title: 'Booked works',
-                  value: '${monthlyWorks.length}',
-                  icon: Icons.event_available_rounded,
-                  iconBg: Colors.blue.withOpacity(0.12),
-                  iconColor: Colors.blueAccent,
-                  isDark: isDark,
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-
-            // 5. Collection Progress
-            _SectionTitle(
-              title: 'Collection progress',
-              subtitle: totalIncome > 0 ? '${(progress * 100).round()}% of income collected' : 'No income recorded this month',
-              muted: muted,
-            ),
-            const SizedBox(height: 12),
-            _Panel(
-              isDark: isDark,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 10,
-                      backgroundColor: isDark ? const Color(0xFF293B37) : const Color(0xFFE2E9E3),
-                      valueColor: AlwaysStoppedAnimation(colors.primary),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _Legend(label: 'Received', amount: money(totalReceived), color: colors.primary),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _Legend(label: 'Pending', amount: money(totalPending), color: const Color(0xFFD99A35)),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // 6. Full-Width Export PDF Button
-            SizedBox(
-              height: 52,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: isDark ? Colors.black : Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                ),
-                onPressed: () => PdfService.exportMonthlyReport(
-                  monthLabel: monthLabel,
-                  totalIncome: totalIncome,
-                  totalExpenses: totalExpenses,
-                  netSavings: netSavings,
-                  works: monthlyWorks,
-                  expenses: monthlyExpenses,
-                ),
-                icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
-                label: Text(
-                  'Export $monthLabel PDF report',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 52,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.primary,
-                  side: BorderSide(color: colors.primary.withOpacity(0.55)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                ),
-                onPressed: () => PdfService.exportAllWorksReport(
-                  works: provider.works,
-                  expenses: provider.expenses,
-                ),
-                icon: const Icon(Icons.library_books_rounded, size: 20),
-                label: const Text(
-                  'Export All Works PDF',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            // 7. Works Breakdown List
-            _SectionTitle(
-              title: 'Works this month',
-              subtitle: '${monthlyWorks.length} bookings · ${money(totalIncome)} total value',
-              muted: muted,
-            ),
-            const SizedBox(height: 12),
-            if (monthlyWorks.isEmpty)
-              _EmptyPanel(
-                icon: Icons.event_busy_rounded,
-                title: 'No works this month',
-                message: 'Bookings for this month will appear here.',
-                isDark: isDark,
-              )
-            else
-              ...monthlyWorks.map((work) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _Panel(
-                      isDark: isDark,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: colors.primary.withOpacity(isDark ? 0.2 : 0.1),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(Icons.event_note_rounded, color: colors.primary, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  work.venue,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: colors.onSurface),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${work.dateText} · ${work.eventType}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 11.5, color: muted),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Balance ${money(work.balance)}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: work.balance > 0 ? const Color(0xFFD99A35) : colors.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                money(work.amount),
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: colors.onSurface),
-                              ),
-                              const SizedBox(height: 5),
-                              _StatusPill(label: work.status, paid: work.isPaid, isDark: isDark),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  )),
-            const SizedBox(height: 18),
-
-            // 8. Expenses Breakdown List
-            _SectionTitle(
-              title: 'Expenses this month',
-              subtitle: '${monthlyExpenses.length} records · ${money(totalExpenses)} total',
-              muted: muted,
-            ),
-            const SizedBox(height: 12),
-            if (monthlyExpenses.isEmpty)
-              _EmptyPanel(
-                icon: Icons.receipt_long_rounded,
-                title: 'No expenses this month',
-                message: 'Recorded expenses will appear here.',
-                isDark: isDark,
-              )
-            else
-              ...monthlyExpenses.map((expense) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _Panel(
-                      isDark: isDark,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.redAccent.withOpacity(isDark ? 0.2 : 0.1),
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: const Icon(Icons.receipt_long_rounded, color: Colors.redAccent, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  expense.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: colors.onSurface),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${expense.date.day}/${expense.date.month}/${expense.date.year} · ${expense.category}',
-                                  style: TextStyle(fontSize: 11.5, color: muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '-${money(expense.amount)}',
-                            style: const TextStyle(color: Colors.redAccent, fontSize: 14.5, fontWeight: FontWeight.w900),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )),
-            const SizedBox(height: 30),
-
-            // 9. DANGER ZONE (Clear All System Records)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.redAccent.withOpacity(isDark ? 0.08 : 0.05),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: const [
-                      Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 20),
-                      SizedBox(width: 7),
-                      Text(
-                        'Danger Zone',
-                        style: TextStyle(color: Colors.redAccent, fontSize: 14, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'Reset and clear all booked catering works, received payments, and recorded expenses.',
-                    style: TextStyle(fontSize: 12, color: muted),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
+                // Hero
+                CpReveal(
+                  child: Container(
                     width: double.infinity,
-                    height: 46,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.redAccent),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.hero, p.heroEnd]),
+                      borderRadius: BorderRadius.circular(CpRadius.hero),
+                      boxShadow: [BoxShadow(color: p.hero.withOpacity(p.dark ? 0 : .22), blurRadius: 24, offset: const Offset(0, 12))],
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('CASH IN HAND', style: TextStyle(color: Color(0xFFB8C7D6), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.3)),
+                      const SizedBox(height: 12),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: CpAnimatedAmount(value: netSavings, style: TextStyle(color: netSavings < 0 ? const Color(0xFFFFB4A8) : Colors.white, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1.3)),
                       ),
-                      icon: const Icon(Icons.delete_forever_rounded, color: Colors.redAccent, size: 20),
-                      label: const Text(
-                        'Reset / Clear All Records',
-                        style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
+                      const SizedBox(height: 6),
+                      Text('Received collections minus recorded expenses', style: TextStyle(color: Colors.white.withOpacity(.62), fontSize: 12)),
+                      const SizedBox(height: 18),
+                      Container(height: 1, color: Colors.white.withOpacity(.12)),
+                      const SizedBox(height: 14),
+                      Row(children: [
+                        Expanded(child: _HeroValue(label: 'Received', value: money(totalReceived), color: const Color(0xFF6FE0B0))),
+                        Container(width: 1, height: 34, color: Colors.white.withOpacity(.12)),
+                        const SizedBox(width: 16),
+                        Expanded(child: _HeroValue(label: 'Pending', value: money(totalPending), color: const Color(0xFFFFCB78))),
+                      ]),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: CpSpace.xxl),
+
+                // Monthly overview with month-over-month comparison
+                CpSectionHeader(title: 'Monthly overview', subtitle: 'Compared with ${cpMonths[previous.month.month - 1]}'),
+                const SizedBox(height: CpSpace.m),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: _KpiCard(label: 'Total income', value: money(totalIncome), icon: Icons.account_balance_wallet_outlined, color: p.success, delta: _delta(context, totalIncome, previous.income, higherIsBetter: true))),
+                  const SizedBox(width: CpSpace.m),
+                  Expanded(child: _KpiCard(label: 'Expenses', value: money(totalExpenses), icon: Icons.receipt_long_outlined, color: p.danger, delta: _delta(context, totalExpenses, previous.expenses, higherIsBetter: false))),
+                ]),
+                const SizedBox(height: CpSpace.m),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: _KpiCard(label: 'Cash in hand', value: money(netSavings), icon: Icons.savings_outlined, color: netSavings < 0 ? p.danger : p.info, footnote: totalReceived > 0 ? '${(netSavings / totalReceived * 100).round()}% of received' : null)),
+                  const SizedBox(width: CpSpace.m),
+                  Expanded(child: _KpiCard(label: 'Booked works', value: '${monthlyWorks.length}', icon: Icons.event_available_outlined, color: p.warning)),
+                ]),
+                const SizedBox(height: CpSpace.xxl),
+
+                // Income vs expenses trend
+                const CpSectionHeader(title: 'Income vs expenses', subtitle: 'Last six months'),
+                const SizedBox(height: CpSpace.m),
+                CpCard(
+                  child: trendHasData
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            _LegendDot(color: p.success, label: 'Income'),
+                            const SizedBox(width: 16),
+                            _LegendDot(color: p.danger, label: 'Expenses'),
+                          ]),
+                          const SizedBox(height: CpSpace.l),
+                          _TrendChart(points: trend, selected: selectedMonth),
+                        ])
+                      : const CpEmptyState(icon: Icons.bar_chart_rounded, title: 'No data yet', message: 'Add works and expenses to see your trend.'),
+                ),
+                const SizedBox(height: CpSpace.xxl),
+
+                // Collection progress
+                CpSectionHeader(title: 'Collection progress', subtitle: totalIncome > 0 ? '${(progress * 100).round()}% of income collected' : 'No income recorded this month'),
+                const SizedBox(height: CpSpace.m),
+                CpCard(
+                  child: Column(children: [
+                    CpProgress(value: progress, color: p.success, height: 10),
+                    const SizedBox(height: CpSpace.l),
+                    Row(children: [
+                      Expanded(child: _LegendValue(label: 'Received', value: money(totalReceived), color: p.success)),
+                      Expanded(child: _LegendValue(label: 'Pending', value: money(totalPending), color: p.warning)),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(height: CpSpace.xxl),
+
+                // Expense analytics
+                CpSectionHeader(title: 'Expense breakdown', subtitle: categories.isEmpty ? 'No expenses this month' : 'By category · ${money(totalExpenses)}'),
+                const SizedBox(height: CpSpace.m),
+                if (categories.isEmpty)
+                  CpCard(child: CpEmptyState(icon: Icons.pie_chart_outline_rounded, title: 'Nothing to break down', message: 'Recorded expenses for this month will be grouped here.'))
+                else
+                  CpCard(
+                    child: Column(children: [
+                      for (var i = 0; i < categories.length; i++)
+                        Padding(
+                          padding: EdgeInsets.only(bottom: i == categories.length - 1 ? 0 : 14),
+                          child: Column(children: [
+                            Row(children: [
+                              Expanded(child: Text(categories[i].key, maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.body(context).copyWith(fontWeight: FontWeight.w600))),
+                              Text(money(categories[i].value), style: CpText.amount(context, size: 14)),
+                              SizedBox(width: 44, child: Text(totalExpenses > 0 ? '${(categories[i].value / totalExpenses * 100).round()}%' : '0%', textAlign: TextAlign.end, style: CpText.caption(context))),
+                            ]),
+                            const SizedBox(height: 8),
+                            CpProgress(value: totalExpenses > 0 ? categories[i].value / totalExpenses : 0, color: p.danger, height: 6),
+                          ]),
+                        ),
+                    ]),
+                  ),
+                const SizedBox(height: CpSpace.xl),
+
+                // Exports
+                FilledButton.icon(onPressed: exportMonthly, icon: const Icon(Icons.picture_as_pdf_rounded, size: 20), label: Text('Export $monthLabel PDF report', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => PdfService.exportAllWorksReport(works: provider.works, expenses: provider.expenses),
+                  icon: const Icon(Icons.library_books_rounded, size: 20),
+                  label: const Text('Export all works PDF'),
+                ),
+                const SizedBox(height: CpSpace.xxl),
+
+                // Works
+                CpSectionHeader(title: 'Works this month', subtitle: '${monthlyWorks.length} bookings · ${money(totalIncome)} total value'),
+                const SizedBox(height: CpSpace.m),
+                if (monthlyWorks.isEmpty)
+                  CpCard(child: CpEmptyState(icon: Icons.event_busy_outlined, title: 'No works this month', message: 'Bookings for this month will appear here.'))
+                else
+                  ...monthlyWorks.map((work) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: CpCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(children: [
+                            CpIconBadge(icon: work.icon, size: 42),
+                            const SizedBox(width: 12),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(work.venue, maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.body(context).copyWith(fontWeight: FontWeight.w700, fontSize: 15)),
+                              const SizedBox(height: 3),
+                              Text('${work.dateText} · ${work.eventType}', maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.caption(context)),
+                              const SizedBox(height: 3),
+                              Text('Balance ${money(work.balance)}', style: CpText.caption(context).copyWith(fontWeight: FontWeight.w600, color: work.balance > 0 ? p.warning : p.success)),
+                            ])),
+                            const SizedBox(width: 10),
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              Text(money(work.amount), style: CpText.amount(context, size: 15)),
+                              const SizedBox(height: 6),
+                              CpChip(label: work.status, tone: work.isPaid ? CpTone.success : CpTone.warning),
+                            ]),
+                          ]),
+                        ),
+                      )),
+                const SizedBox(height: CpSpace.xl),
+
+                // Expenses
+                CpSectionHeader(title: 'Expenses this month', subtitle: '${monthlyExpenses.length} records · ${money(totalExpenses)} total'),
+                const SizedBox(height: CpSpace.m),
+                if (monthlyExpenses.isEmpty)
+                  CpCard(child: CpEmptyState(icon: Icons.receipt_long_outlined, title: 'No expenses this month', message: 'Recorded expenses will appear here.'))
+                else
+                  ...monthlyExpenses.map((expense) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: CpCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(children: [
+                            CpIconBadge(icon: expense.icon, color: p.danger, size: 42),
+                            const SizedBox(width: 12),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(expense.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.body(context).copyWith(fontWeight: FontWeight.w700, fontSize: 15)),
+                              const SizedBox(height: 3),
+                              Text('${expense.dateText} · ${expense.category}', maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.caption(context)),
+                            ])),
+                            const SizedBox(width: 10),
+                            Text('-${money(expense.amount)}', style: CpText.amount(context, size: 15, color: p.danger)),
+                          ]),
+                        ),
+                      )),
+                const SizedBox(height: CpSpace.xxl),
+
+                // Danger zone
+                CpCard(
+                  color: p.tint(p.danger, .05),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Icon(Icons.warning_amber_rounded, color: p.danger, size: 20),
+                      const SizedBox(width: 8),
+                      Text('Danger zone', style: CpText.h2(context).copyWith(color: p.danger)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Text('Reset and clear all booked catering works, received payments, and recorded expenses.', style: CpText.caption(context)),
+                    const SizedBox(height: CpSpace.m),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(foregroundColor: p.danger, side: BorderSide(color: p.danger.withOpacity(.6))),
+                      icon: const Icon(Icons.delete_forever_rounded, size: 20),
+                      label: const Text('Reset / clear all records'),
                       onPressed: () => _showClearAllDataDialog(context),
                     ),
-                  ),
-                ],
-              ),
+                  ]),
+                ),
+              ],
             ),
-          ],
-        ),
           ),
+        ]),
       ),
     );
   }
 
-  // --- Clear All Data Dialog ---
-  void _showClearAllDataDialog(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _delta(BuildContext context, double current, double previous, {required bool higherIsBetter}) {
+    final p = CpPalette.of(context);
+    if (previous <= 0) {
+      return CpChip(label: current > 0 ? 'New' : '—', tone: CpTone.neutral, dot: false);
+    }
+    final change = (current - previous) / previous * 100;
+    final up = change >= 0;
+    final good = higherIsBetter ? up : !up;
+    return CpChip(
+      label: '${up ? '+' : ''}${change.round()}%',
+      tone: change.abs() < 0.5 ? CpTone.neutral : (good ? CpTone.success : CpTone.danger),
+      icon: up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+    );
+  }
 
+  // --- Clear All Data Dialog (behaviour unchanged) ---
+  void _showClearAllDataDialog(BuildContext context) {
+    final p = CpPalette.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        backgroundColor: Theme.of(context).cardColor,
-        title: Row(
-          children: const [
-            Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 26),
-            SizedBox(width: 8),
-            Text('Clear All Records?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-          ],
-        ),
-        content: const Text(
-          'This will permanently delete all catering works, cash collections, and expenses from the application.\n\nThis action cannot be undone.',
-          style: TextStyle(fontSize: 13, height: 1.4),
-        ),
+        title: Row(children: [
+          Icon(Icons.warning_amber_rounded, color: p.danger, size: 24),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('Clear all records?')),
+        ]),
+        content: const Text('This will permanently delete all catering works, cash collections, and expenses from the application.\n\nThis action cannot be undone.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'Cancel',
-              style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[700], fontWeight: FontWeight.w600),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: p.danger, foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
             onPressed: () {
               final provider = context.read<CateringProvider>();
               // Provider-ൽ ഉള്ള works-ഉം expenses-ഉം ഒന്നിച്ച് ക്ലിയർ ചെയ്യുന്നു
@@ -635,260 +355,130 @@ class _SummaryPageState extends State<SummaryPage> {
 
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  backgroundColor: Colors.redAccent,
-                  content: Text('All data has been reset successfully!', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
+                const SnackBar(content: Text('All data has been reset successfully!')),
               );
             },
-            child: const Text('Delete Everything'),
+            child: const Text('Delete everything'),
           ),
         ],
       ),
     );
   }
-
-  // --- Clear All Data Dialog ---
-
 }
 
-// --- Supporting Widgets ---
+// --- Supporting widgets ---
 
 class _HeroValue extends StatelessWidget {
-  const _HeroValue({required this.label, required this.value, required this.icon, required this.tint});
+  const _HeroValue({required this.label, required this.value, required this.color});
+  final String label, value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(color: Colors.white.withOpacity(.62), fontSize: 11)),
+          const SizedBox(height: 2),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -.3))),
+        ])),
+      ]);
+}
+
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({required this.label, required this.value, required this.icon, required this.color, this.delta, this.footnote});
   final String label, value;
   final IconData icon;
-  final Color tint;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(color: tint.withOpacity(0.18), borderRadius: BorderRadius.circular(11)),
-            child: Icon(icon, color: tint, size: 17),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: TextStyle(color: Colors.white.withOpacity(0.68), fontSize: 11)),
-                const SizedBox(height: 2),
-
-                _AnimatedReportValue(value: value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-
-              ],
-            ),
-          ),
-        ],
-      );
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.iconBg,
-    required this.iconColor,
-    required this.isDark,
-  });
-
-  final String title, value;
-  final IconData icon;
-  final Color iconBg, iconColor;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outline.withOpacity(0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, color: iconColor, size: 18),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280),
-                ),
-              ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-
-                child: _AnimatedReportValue(
-                  value: value,
-
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: -0.4, color: scheme.onSurface),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child, required this.isDark});
-  final Widget child;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.35)),
-          boxShadow: isDark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.02),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  )
-                ],
-        ),
-        child: child,
-      );
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, required this.subtitle, required this.muted});
-  final String title, subtitle;
-  final Color muted;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: Theme.of(context).colorScheme.onSurface),
-          ),
-          const SizedBox(height: 2),
-          Text(subtitle, style: TextStyle(fontSize: 12, color: muted)),
-        ],
-      );
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.label, required this.amount, required this.color});
-  final String label, amount;
   final Color color;
-
+  final Widget? delta;
+  final String? footnote;
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280))),
-                const SizedBox(height: 2),
-                Text(amount, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface)),
-              ],
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => CpCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [CpIconBadge(icon: icon, color: color, size: 34), const Spacer(), if (delta != null) delta!]),
+          const SizedBox(height: 14),
+          CpMetric(label: label, value: value, caption: footnote),
+        ]),
       );
 }
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label, required this.paid, required this.isDark});
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+  final Color color;
   final String label;
-  final bool paid;
-  final bool isDark;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 9, height: 9, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 6),
+        Text(label, style: CpText.caption(context)),
+      ]);
+}
+
+class _LegendValue extends StatelessWidget {
+  const _LegendValue({required this.label, required this.value, required this.color});
+  final String label, value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: CpText.caption(context)),
+          const SizedBox(height: 2),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, maxLines: 1, style: CpText.amount(context, size: 16))),
+        ])),
+      ]);
+}
+
+/// Grouped bar chart built from real monthly totals. Heights animate in once.
+class _TrendChart extends StatelessWidget {
+  const _TrendChart({required this.points, required this.selected});
+  final List<_MonthPoint> points;
+  final DateTime selected;
 
   @override
   Widget build(BuildContext context) {
-    final bg = paid
-        ? (isDark ? const Color(0xFF133826) : const Color(0xFFE6F4EA))
-        : (isDark ? const Color(0xFF3F2B11) : const Color(0xFFFEF3E6));
-    final textColor = paid
-        ? (isDark ? const Color(0xFF63E6BE) : const Color(0xFF0D652D))
-        : (isDark ? const Color(0xFFFFB74D) : const Color(0xFFB06000));
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(label, style: TextStyle(color: textColor, fontSize: 10.5, fontWeight: FontWeight.w800)),
-    );
-  }
-}
-
-class _EmptyPanel extends StatelessWidget {
-  const _EmptyPanel({required this.icon, required this.title, required this.message, required this.isDark});
-  final IconData icon;
-  final String title, message;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) => _Panel(
-        isDark: isDark,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            child: Column(
-              children: [
-                Icon(icon, size: 30, color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280)),
-                const SizedBox(height: 8),
-                Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
-                const SizedBox(height: 3),
-                Text(message, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280))),
-              ],
+    final p = CpPalette.of(context);
+    var maxValue = 0.0;
+    for (final pt in points) {
+      if (pt.income > maxValue) maxValue = pt.income;
+      if (pt.expenses > maxValue) maxValue = pt.expenses;
+    }
+    const chartHeight = 120.0;
+    return Column(children: [
+      SizedBox(
+        height: chartHeight,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (final pt in points)
+            Expanded(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 800),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, _) {
+                  final incomeH = maxValue > 0 ? pt.income / maxValue * chartHeight * t : 0.0;
+                  final expenseH = maxValue > 0 ? pt.expenses / maxValue * chartHeight * t : 0.0;
+                  return Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Container(width: 10, height: incomeH < 2 && pt.income > 0 ? 2 : incomeH, decoration: BoxDecoration(color: p.success, borderRadius: const BorderRadius.vertical(top: Radius.circular(4)))),
+                    const SizedBox(width: 3),
+                    Container(width: 10, height: expenseH < 2 && pt.expenses > 0 ? 2 : expenseH, decoration: BoxDecoration(color: p.danger, borderRadius: const BorderRadius.vertical(top: Radius.circular(4)))),
+                  ]);
+                },
+              ),
+            ),
+        ]),
+      ),
+      Container(height: 1, margin: const EdgeInsets.only(top: 6, bottom: 8), color: p.border),
+      Row(children: [
+        for (final pt in points)
+          Expanded(
+            child: Text(
+              cpMonthShort(pt.month.month),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, fontWeight: (pt.month.year == selected.year && pt.month.month == selected.month) ? FontWeight.w800 : FontWeight.w500, color: (pt.month.year == selected.year && pt.month.month == selected.month) ? p.ink : p.faint),
             ),
           ),
-        ),
-      );
-
-}
-
-
-class _AnimatedReportValue extends StatelessWidget {
-  const _AnimatedReportValue({required this.value, this.style, this.maxLines, this.overflow});
-  final String value;
-  final TextStyle? style;
-  final int? maxLines;
-  final TextOverflow? overflow;
-
-  @override
-  Widget build(BuildContext context) {
-    final number = double.tryParse(value.replaceAll(RegExp(r'[^0-9.\-]'), ''));
-    if (number == null) return Text(value, style: style, maxLines: maxLines, overflow: overflow);
-    final prefix = value.startsWith('₹') ? '₹' : '';
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: number),
-      duration: const Duration(milliseconds: 850),
-      curve: Curves.easeOutCubic,
-      builder: (context, current, _) => Text('$prefix${current.round()}', style: style, maxLines: maxLines, overflow: overflow),
-    );
+      ]),
+    ]);
   }
-
 }

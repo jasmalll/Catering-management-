@@ -3,6 +3,9 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:provider/provider.dart';
 import '../providers/catering_provider.dart';
 import '../models/catering_models.dart';
+import '../theme/cp_design.dart';
+import '../widgets/cp_widgets.dart';
+import 'work_details_page.dart';
 
 class CalendarPage extends StatefulWidget {
   const CalendarPage({Key? key}) : super(key: key);
@@ -21,71 +24,91 @@ class _CalendarPageState extends State<CalendarPage> {
     _selectedDay = _focusedDay;
   }
 
+  String _dayLabel(DateTime d) {
+    final now = DateTime.now();
+    if (isSameDay(d, now)) return 'Today';
+    if (isSameDay(d, now.add(const Duration(days: 1)))) return 'Tomorrow';
+    return '${d.day} ${cpMonths[d.month - 1]} ${d.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CateringProvider>();
-
-    // തെരഞ്ഞെടുത്ത ദിവസത്തെ വർക്കുകൾ മാത്രം ഫിൽട്ടർ ചെയ്യുന്നു
-    final selectedWorks = provider.works.where((work) {
-      return isSameDay(work.date, _selectedDay);
-    }).toList();
+    final p = CpPalette.of(context);
+    final selectedWorks = provider.works.where((work) => isSameDay(work.date, _selectedDay)).toList();
+    final monthWorks = provider.works.where((w) => w.date.year == _focusedDay.year && w.date.month == _focusedDay.month).toList();
+    final monthPending = monthWorks.where((w) => !w.isPaid).length;
+    final today = DateTime.now();
+    final startOfToday = DateTime(today.year, today.month, today.day);
+    final upcoming = provider.works
+        .where((w) => !w.date.isBefore(startOfToday) && !isSameDay(w.date, _selectedDay))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    final upcomingShown = upcoming.take(3).toList();
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Event calendar', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, letterSpacing: -0.4)),
-            SizedBox(height: 2),
-            Text('Plan your catering schedule', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11)),
-          ],
-        ),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
-        elevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: Theme.of(context).dividerColor, height: 1),
-        ),
-      ),
-      body: Column(
-        children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Theme.of(context).dividerColor),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? 0 : 0.025), blurRadius: 18, offset: const Offset(0, 6))],
+        titleSpacing: 0,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Calendar'),
+          Text('Plan your catering schedule', style: CpText.caption(context).copyWith(fontSize: 12)),
+        ]),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: TextButton(
+              onPressed: () => setState(() { _focusedDay = DateTime.now(); _selectedDay = _focusedDay; }),
+              child: const Text('Today'),
             ),
-            child: TableCalendar(
-              firstDay: DateTime.utc(2025, 1, 1),
+          ),
+        ],
+      ),
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(CpSpace.pagePad, CpSpace.s, CpSpace.pagePad, 32),
+        children: [
+          CpCard(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+            child: TableCalendar<WorkItem>(
+              firstDay: DateTime.utc(2020, 1, 1),
               lastDay: DateTime.utc(2030, 12, 31),
               focusedDay: _focusedDay,
               selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
               calendarFormat: CalendarFormat.month,
+              availableCalendarFormats: const {CalendarFormat.month: 'Month'},
               startingDayOfWeek: StartingDayOfWeek.monday,
-              headerStyle: const HeaderStyle(
+              rowHeight: 48,
+              daysOfWeekHeight: 28,
+              headerStyle: HeaderStyle(
                 formatButtonVisible: false,
                 titleCentered: true,
-                titleTextStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                titleTextStyle: TextStyle(color: p.ink, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -.2),
+                leftChevronIcon: Icon(Icons.chevron_left_rounded, color: p.ink),
+                rightChevronIcon: Icon(Icons.chevron_right_rounded, color: p.ink),
+              ),
+              daysOfWeekStyle: DaysOfWeekStyle(
+                weekdayStyle: TextStyle(color: p.faint, fontSize: 11, fontWeight: FontWeight.w700),
+                weekendStyle: TextStyle(color: p.faint, fontSize: 11, fontWeight: FontWeight.w700),
               ),
               calendarStyle: CalendarStyle(
-                todayDecoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.12),
-                  shape: BoxShape.circle,
-                ),
-                todayTextStyle: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
-                selectedDecoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                  shape: BoxShape.circle,
-                ),
-                markerDecoration: const BoxDecoration(
-                  color: const Color(0xFFD99A35),
-                  shape: BoxShape.circle,
-                ),
+                outsideDaysVisible: false,
+                defaultTextStyle: TextStyle(color: p.ink, fontWeight: FontWeight.w600),
+                weekendTextStyle: TextStyle(color: p.ink, fontWeight: FontWeight.w600),
+                todayDecoration: BoxDecoration(color: p.brandSoft, shape: BoxShape.circle),
+                todayTextStyle: TextStyle(color: p.brand, fontWeight: FontWeight.w800),
+                selectedDecoration: BoxDecoration(color: p.brand, shape: BoxShape.circle),
+                selectedTextStyle: TextStyle(color: p.onBrand, fontWeight: FontWeight.w800),
+                markersMaxCount: 1,
+              ),
+              calendarBuilders: CalendarBuilders<WorkItem>(
+                markerBuilder: (context, day, events) {
+                  if (events.isEmpty) return const SizedBox.shrink();
+                  final allPaid = events.every((e) => e.isPaid);
+                  return Positioned(
+                    bottom: 5,
+                    child: Container(width: 6, height: 6, decoration: BoxDecoration(color: allPaid ? p.success : p.warning, shape: BoxShape.circle)),
+                  );
+                },
               ),
               onDaySelected: (selectedDay, focusedDay) {
                 setState(() {
@@ -93,120 +116,74 @@ class _CalendarPageState extends State<CalendarPage> {
                   _focusedDay = focusedDay;
                 });
               },
-              eventLoader: (day) {
-                return provider.works.where((w) => isSameDay(w.date, day)).toList();
-              },
+              onPageChanged: (focusedDay) => setState(() => _focusedDay = focusedDay),
+              eventLoader: (day) => provider.works.where((w) => isSameDay(w.date, day)).toList(),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
-            child: Row(
-              children: [
-                Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle)),
-                const SizedBox(width: 6),
-                Text('Paid', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                const SizedBox(width: 16),
-                Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.orange, shape: BoxShape.circle)),
-                const SizedBox(width: 6),
-                Text('Pending', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              ],
-            ),
+          const SizedBox(height: CpSpace.m),
+          Row(children: [
+            Expanded(child: CpCard(padding: const EdgeInsets.all(14), child: CpMetric(label: '${cpMonthShort(_focusedDay.month)} events', value: '${monthWorks.length}', icon: Icons.event_outlined))),
+            const SizedBox(width: CpSpace.m),
+            Expanded(child: CpCard(padding: const EdgeInsets.all(14), child: CpMetric(label: 'Payment pending', value: '$monthPending', icon: Icons.hourglass_bottom_rounded, color: monthPending > 0 ? p.warning : null))),
+          ]),
+          const SizedBox(height: CpSpace.m),
+          Row(children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: p.success, shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Text('Paid', style: CpText.caption(context)),
+            const SizedBox(width: 16),
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: p.warning, shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Text('Pending', style: CpText.caption(context)),
+          ]),
+          const SizedBox(height: CpSpace.xl),
+          CpSectionHeader(
+            title: _selectedDay == null ? 'Events' : _dayLabel(_selectedDay!),
+            subtitle: _selectedDay == null ? null : '${cpMonths[_selectedDay!.month - 1]} ${_selectedDay!.day}, ${_selectedDay!.year}',
+            trailing: CpChip(label: '${selectedWorks.length} scheduled', tone: selectedWorks.isEmpty ? CpTone.neutral : CpTone.brand, dot: false),
           ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Events on ${_selectedDay?.day ?? ""}/${_selectedDay?.month ?? ""}/${_selectedDay?.year ?? ""}',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  '${selectedWorks.length} Scheduled',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: selectedWorks.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.event_busy, size: 48, color: Colors.grey.shade400),
-                        const SizedBox(height: 8),
-                        Text('No catering works for this date', style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 5),
-                        Text('Choose another date to view scheduled events.', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    itemCount: selectedWorks.length,
-                    itemBuilder: (context, i) {
-                      final item = selectedWorks[i];
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: Theme.of(context).dividerColor),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary.withOpacity(0.09),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(Icons.outdoor_grill_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.venue,
-                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 13.5),
-                                  ),
-                                  Text(
-                                    item.location,
-                                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '₹ ${item.amount.toStringAsFixed(0)}',
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 13.5),
-                                ),
-                                Text(
-                                  item.status,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: item.isPaid ? Colors.green : Colors.orange,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
+          const SizedBox(height: CpSpace.m),
+          if (selectedWorks.isEmpty)
+            CpCard(child: CpEmptyState(icon: Icons.event_busy_outlined, title: 'Nothing scheduled', message: 'No catering works on this date. Choose another day to see its events.'))
+          else
+            ...selectedWorks.map((w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: _EventTile(work: w))),
+          if (upcomingShown.isNotEmpty) ...[
+            const SizedBox(height: CpSpace.xl),
+            const CpSectionHeader(title: 'Upcoming works', subtitle: 'Next on your schedule'),
+            const SizedBox(height: CpSpace.m),
+            ...upcomingShown.map((w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: _EventTile(work: w, showDate: true))),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _EventTile extends StatelessWidget {
+  const _EventTile({required this.work, this.showDate = false});
+  final WorkItem work;
+  final bool showDate;
+  @override
+  Widget build(BuildContext context) {
+    final p = CpPalette.of(context);
+    return CpCard(
+      padding: const EdgeInsets.all(14),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WorkDetailsPage(workId: work.id))),
+      child: Row(children: [
+        CpIconBadge(icon: work.icon, color: work.isPaid ? p.success : p.warning, size: 44),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(work.venue, maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.body(context).copyWith(fontWeight: FontWeight.w700, fontSize: 15)),
+          const SizedBox(height: 3),
+          Text(showDate ? '${work.dateText}  ·  ${work.reportingTime}' : '${work.location}  ·  ${work.reportingTime}', maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.caption(context)),
+        ])),
+        const SizedBox(width: 10),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(cpMoney(work.amount), style: CpText.amount(context, size: 15)),
+          const SizedBox(height: 6),
+          CpChip(label: work.status, tone: work.isPaid ? CpTone.success : CpTone.warning),
+        ]),
+      ]),
     );
   }
 }

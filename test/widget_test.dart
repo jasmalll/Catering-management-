@@ -1,30 +1,38 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:cater_pro/main.dart';
+import 'package:cater_pro/theme/cp_design.dart';
+import 'package:cater_pro/theme/cp_theme.dart';
+import 'package:cater_pro/widgets/cp_widgets.dart';
+
+Widget _host(Brightness brightness) => MaterialApp(
+      theme: buildCaterProTheme(Brightness.light),
+      darkTheme: buildCaterProTheme(Brightness.dark),
+      themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      home: Scaffold(
+        body: ListView(children: const [
+          CpCard(child: Text('Card')),
+          CpChip(label: 'Paid', tone: CpTone.success),
+          CpMetric(label: 'Income', value: '₹1,000'),
+          CpEmptyState(icon: Icons.event_note_outlined, title: 'Empty', message: 'Nothing here'),
+        ]),
+      ),
+    );
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const CaterProApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('cpMoney formats with Indian grouping and no decimals', () {
+    expect(cpMoney(0), '₹0');
+    expect(cpMoney(1234567), '₹12,34,567');
   });
+
+  for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets('design system components render in $brightness mode', (tester) async {
+      await tester.pumpWidget(_host(brightness));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Card'), findsOneWidget);
+      expect(find.text('Paid'), findsOneWidget);
+      expect(find.text('Empty'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

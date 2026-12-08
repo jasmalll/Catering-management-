@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../services/notification_service.dart';
 import '../providers/catering_provider.dart';
 import '../theme/caterpro_theme_controller.dart';
+import '../theme/cp_design.dart';
+import '../widgets/cp_widgets.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -87,71 +89,177 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
+    final p = CpPalette.of(context);
     final controller = context.watch<CaterProThemeController>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings'), actions: [IconButton(tooltip: 'Refresh diagnostics', onPressed: _refresh, icon: const Icon(Icons.refresh_rounded))]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
-        _sectionTitle('Appearance', 'Make CaterPro comfortable to use'),
-        _panel(child: SwitchListTile.adaptive(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          secondary: Icon(dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, color: theme.colorScheme.primary),
-          title: const Text('Dark appearance', style: TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(dark ? 'Dark theme is active' : 'Light theme is active'),
-          value: controller.isDark,
-          onChanged: controller.setDark,
-        )),
-        const SizedBox(height: 22),
-        _sectionTitle('Notifications', 'Work reminders and delivery diagnostics'),
-        _panel(child: Column(children: [
-          InkWell(borderRadius: BorderRadius.circular(18), onTap: () => setState(() => _diagnosticsExpanded = !_diagnosticsExpanded), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17), child: Row(children: [
-            Container(width: 42, height: 42, decoration: BoxDecoration(color: theme.colorScheme.primary.withOpacity(.10), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.notifications_active_rounded, color: theme.colorScheme.primary)),
-            const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Notification diagnostics', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)), const SizedBox(height: 3), Text(_loading ? 'Checking notification status…' : '$_pendingCount scheduled reminder(s)', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))])),
-            AnimatedRotation(turns: _diagnosticsExpanded ? .5 : 0, duration: const Duration(milliseconds: 200), child: const Icon(Icons.keyboard_arrow_down_rounded, size: 28)),
-          ]))),
-          AnimatedCrossFade(firstChild: const SizedBox(width: double.infinity), secondChild: Column(children: [
-            const Divider(height: 1), _diagnosticRow(Icons.schedule_rounded, 'Scheduled reminders', _loading ? 'Checking…' : '$_pendingCount'), const Divider(height: 1),
-            _diagnosticRow(Icons.event_available_rounded, 'Last scheduled work', _lastWork), const Divider(height: 1),
-            _diagnosticRow(Icons.calendar_today_rounded, 'Reporting date & time', _reporting), const Divider(height: 1),
-            _diagnosticRow(Icons.notifications_active_outlined, 'Reminder date & time', _reminder), const Divider(height: 1),
-            _diagnosticRow(Icons.alarm_on_rounded, 'Exact alarm permission', _loading ? 'Checking…' : _exactAllowed == null ? 'Not available' : _exactAllowed! ? 'Granted' : 'Not granted', valueColor: _exactAllowed == true ? Colors.green : _exactAllowed == false ? Colors.orange : null),
-            if (_lastError.isNotEmpty) ...[const Divider(height: 1), Padding(padding: const EdgeInsets.all(14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.error_outline_rounded, color: Colors.red), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Last scheduling issue', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.red)), const SizedBox(height: 4), SelectableText(_lastError, style: theme.textTheme.bodySmall)]))]))],
-          ]), crossFadeState: _diagnosticsExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst, duration: const Duration(milliseconds: 240)),
-        ])),
-        const SizedBox(height: 12),
-        SizedBox(height: 48, child: OutlinedButton.icon(onPressed: _testNotification, icon: const Icon(Icons.notifications_active_outlined), label: const Text('Send test notification'))),
-        const SizedBox(height: 8),
-        SizedBox(height: 48, child: FilledButton.tonalIcon(onPressed: _refresh, icon: const Icon(Icons.sync_rounded), label: const Text('Refresh diagnostics'))),
-        const SizedBox(height: 22),
-        _sectionTitle('Data management', 'Keep a safe copy of your business records'),
-        _panel(child: Column(children: [
-          ListTile(
-            leading: Icon(Icons.cloud_upload_outlined, color: theme.colorScheme.primary),
-            title: const Text('Export backup', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Create and share a CaterPro JSON backup'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _exportBackup,
+      appBar: AppBar(
+        title: const Text('Settings'),
+        actions: [IconButton(tooltip: 'Refresh diagnostics', onPressed: _refresh, icon: const Icon(Icons.refresh_rounded))],
+      ),
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(CpSpace.pagePad, CpSpace.s, CpSpace.pagePad, 32),
+        children: [
+          _group('Appearance', [
+            _SwitchRow(
+              icon: controller.isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+              title: 'Dark appearance',
+              subtitle: controller.isDark ? 'Dark theme is active' : 'Light theme is active',
+              value: controller.isDark,
+              onChanged: controller.setDark,
+            ),
+          ]),
+          const SizedBox(height: CpSpace.xxl),
+          _group('Notifications', [
+            _NavRow(
+              icon: Icons.timelapse_rounded,
+              title: 'Work reminder',
+              subtitle: '8:00 PM on the day before each work',
+            ),
+            _NavRow(
+              icon: Icons.notifications_active_outlined,
+              title: 'Send test notification',
+              subtitle: 'Check that reminders reach this device',
+              onTap: _testNotification,
+              chevron: true,
+            ),
+            _NavRow(
+              icon: Icons.monitor_heart_outlined,
+              title: 'Notification diagnostics',
+              subtitle: _loading ? 'Checking notification status…' : '$_pendingCount scheduled reminder(s)',
+              onTap: () => setState(() => _diagnosticsExpanded = !_diagnosticsExpanded),
+              trailing: AnimatedRotation(turns: _diagnosticsExpanded ? .5 : 0, duration: const Duration(milliseconds: 200), child: Icon(Icons.keyboard_arrow_down_rounded, color: p.faint)),
+            ),
+          ]),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _diagnosticsExpanded
+                ? Padding(
+                    padding: const EdgeInsets.only(top: CpSpace.m),
+                    child: CpCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(children: [
+                        _diagnosticRow(Icons.schedule_rounded, 'Scheduled reminders', _loading ? 'Checking…' : '$_pendingCount'),
+                        const Divider(),
+                        _diagnosticRow(Icons.event_available_rounded, 'Last scheduled work', _lastWork),
+                        const Divider(),
+                        _diagnosticRow(Icons.calendar_today_rounded, 'Reporting date & time', _reporting),
+                        const Divider(),
+                        _diagnosticRow(Icons.notifications_none_rounded, 'Reminder date & time', _reminder),
+                        const Divider(),
+                        _diagnosticRow(Icons.alarm_on_rounded, 'Exact alarm permission', _loading ? 'Checking…' : _exactAllowed == null ? 'Not available' : _exactAllowed! ? 'Granted' : 'Not granted', valueColor: _exactAllowed == true ? p.success : _exactAllowed == false ? p.warning : null),
+                        if (_lastError.isNotEmpty) ...[
+                          const Divider(),
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Icon(Icons.error_outline_rounded, color: p.danger, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('Last scheduling issue', style: TextStyle(fontWeight: FontWeight.w700, color: p.danger)),
+                                const SizedBox(height: 4),
+                                SelectableText(_lastError, style: CpText.caption(context)),
+                              ])),
+                            ]),
+                          ),
+                        ],
+                      ]),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(Icons.settings_backup_restore_rounded, color: theme.colorScheme.primary),
-            title: const Text('Restore backup', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Restore works and expenses from a backup file'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _restoreBackup,
+          const SizedBox(height: CpSpace.xxl),
+          _group('Data management', [
+            _NavRow(icon: Icons.ios_share_rounded, title: 'Export backup', subtitle: 'Create and share a CaterPro JSON backup', onTap: _exportBackup, chevron: true),
+            _NavRow(icon: Icons.settings_backup_restore_rounded, title: 'Restore backup', subtitle: 'Replace works and expenses from a backup file', onTap: _restoreBackup, chevron: true),
+          ]),
+          const SizedBox(height: CpSpace.l),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text('If a reminder is not listed, check the scheduling issue above. Android may also require exact-alarm access on supported versions.', style: CpText.caption(context).copyWith(height: 1.4)),
           ),
-        ])),
-        const SizedBox(height: 22),
-        _sectionTitle('Reminder rule', 'Automatic work notification'),
-        _panel(child: ListTile(leading: Icon(Icons.timelapse_rounded, color: theme.colorScheme.primary), title: const Text('8:00 PM on the day before work', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: const Text('A reminder is scheduled the evening before each work date.'))),
-        const SizedBox(height: 12),
-        Text('If a reminder is not listed, check the work save flow and scheduling error above. Android may also require exact-alarm access on supported versions.', style: theme.textTheme.bodySmall?.copyWith(color: theme.textTheme.bodySmall?.color?.withOpacity(.72))),
-      ]),
+        ],
+      ),
     );
   }
 
-  Widget _sectionTitle(String title, String subtitle) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)), const SizedBox(height: 3), Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(.7)))]));
-  Widget _panel({required Widget child}) => Container(decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(18), border: Border.all(color: Theme.of(context).dividerColor)), child: child);
-  Widget _diagnosticRow(IconData icon, String label, String value, {Color? valueColor}) => Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: Row(children: [Icon(icon, size: 19, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 11), Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium)), const SizedBox(width: 8), Flexible(child: Text(value, textAlign: TextAlign.end, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800, color: valueColor), maxLines: 2, overflow: TextOverflow.ellipsis))]));
+  Widget _group(String title, List<Widget> rows) {
+    final children = <Widget>[];
+    for (var i = 0; i < rows.length; i++) {
+      if (i > 0) children.add(const Divider(indent: 70));
+      children.add(rows[i]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.only(left: 4, bottom: 10), child: Text(title.toUpperCase(), style: CpText.overline(context))),
+      CpCard(padding: EdgeInsets.zero, child: Column(children: children)),
+    ]);
+  }
+
+  Widget _diagnosticRow(IconData icon, String label, String value, {Color? valueColor}) {
+    final p = CpPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(children: [
+        Icon(icon, size: 18, color: p.faint),
+        const SizedBox(width: 12),
+        Expanded(child: Text(label, style: CpText.body(context))),
+        const SizedBox(width: 8),
+        Flexible(child: Text(value, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis, style: CpText.caption(context).copyWith(fontWeight: FontWeight.w700, color: valueColor ?? p.ink))),
+      ]),
+    );
+  }
+}
+
+class _NavRow extends StatelessWidget {
+  const _NavRow({required this.icon, required this.title, required this.subtitle, this.onTap, this.chevron = false, this.trailing});
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback? onTap;
+  final bool chevron;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) {
+    final p = CpPalette.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(CpRadius.card),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(children: [
+          CpIconBadge(icon: icon, size: 40),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: CpText.body(context).copyWith(fontWeight: FontWeight.w700, fontSize: 15)),
+            const SizedBox(height: 2),
+            Text(subtitle, style: CpText.caption(context)),
+          ])),
+          if (trailing != null) trailing! else if (chevron) Icon(Icons.chevron_right_rounded, color: p.faint),
+        ]),
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({required this.icon, required this.title, required this.subtitle, required this.value, required this.onChanged});
+  final IconData icon;
+  final String title, subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(children: [
+          CpIconBadge(icon: icon, size: 40),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: CpText.body(context).copyWith(fontWeight: FontWeight.w700, fontSize: 15)),
+            const SizedBox(height: 2),
+            Text(subtitle, style: CpText.caption(context)),
+          ])),
+          Switch(value: value, onChanged: onChanged),
+        ]),
+      );
 }

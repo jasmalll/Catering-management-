@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../models/catering_models.dart';
 import '../providers/catering_provider.dart';
 import '../services/notification_service.dart';
+import '../theme/cp_design.dart';
+import '../widgets/cp_widgets.dart';
 import 'expenses_page.dart';
 
 class AddEntryPage extends StatefulWidget {
@@ -12,54 +14,29 @@ class AddEntryPage extends StatefulWidget {
 }
 
 class _AddEntryPageState extends State<AddEntryPage> {
-  bool _isWork = true;
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
     return Scaffold(
-      appBar: AppBar(title: const Text('Add New Entry')),
+      appBar: AppBar(title: const Text('New entry')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+          physics: const BouncingScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(CpSpace.pagePad, CpSpace.s, CpSpace.pagePad, 32),
           children: [
-            Text('What would you like to add?', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -.6)),
-            const SizedBox(height: 6),
-            Text('Choose a section to continue', style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 26),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: theme.cardColor, borderRadius: BorderRadius.circular(40), border: Border.all(color: theme.dividerColor), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 16, offset: const Offset(0, 5))]),
-              child: Row(children: [
-                Expanded(child: _tab('Work', Icons.business_center_rounded, true, primary, theme)),
-                Expanded(child: _tab('Expense', Icons.account_balance_wallet_outlined, false, primary, theme)),
-              ]),
+            CpSegmented(
+              labels: const ['Work', 'Expense'],
+              index: 0,
+              onChanged: (i) {
+                if (i == 1) {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesPage(openAddOnLoad: true)));
+                }
+              },
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: CpSpace.xl),
             const _WorkEntryForm(),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _tab(String label, IconData icon, bool workTab, Color primary, ThemeData theme) {
-    final selected = _isWork == workTab;
-    return InkWell(
-      borderRadius: BorderRadius.circular(36),
-      onTap: () {
-        if (workTab) {
-          setState(() => _isWork = true);
-        } else {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesPage(openAddOnLoad: true)));
-        }
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: BoxDecoration(color: selected ? primary : Colors.transparent, borderRadius: BorderRadius.circular(36)),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 21, color: selected ? Colors.white : theme.colorScheme.onSurface), const SizedBox(width: 9), Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: selected ? Colors.white : theme.colorScheme.onSurface))]),
       ),
     );
   }
@@ -101,47 +78,108 @@ class _WorkEntryFormState extends State<_WorkEntryForm> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: theme.cardColor, borderRadius: BorderRadius.circular(28), border: Border.all(color: theme.dividerColor), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.035), blurRadius: 18, offset: const Offset(0, 6))]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [Container(width: 58, height: 58, decoration: BoxDecoration(color: scheme.primary.withOpacity(.10), shape: BoxShape.circle), child: Icon(Icons.business_center_rounded, color: scheme.primary, size: 29)), const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Work', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)), Text('Create a new catering booking', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant))]))]),
-        const SizedBox(height: 20),
-        _field(_venue, 'Venue / Site Name', Icons.location_city_outlined),
-        const SizedBox(height: 11),
-        _field(_location, 'Place / Location', Icons.place_outlined),
-        const SizedBox(height: 11),
-        Row(children: [Expanded(child: _selectBox(Icons.calendar_month_outlined, '${_date.day.toString().padLeft(2, '0')}/${_date.month.toString().padLeft(2, '0')}/${_date.year}', () async { final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2000), lastDate: DateTime(2100)); if (d != null) setState(() => _date = d); })), const SizedBox(width: 10), Expanded(child: _dropdown(Icons.favorite_border_rounded, _eventType, ['Wedding', 'Reception', 'Birthday', 'Corporate', 'Other'], (v) => setState(() => _eventType = v))) ]),
-        const SizedBox(height: 10),
-        Row(children: [Expanded(child: _selectBox(Icons.access_time_rounded, _time.format(context), () async { final t = await showTimePicker(context: context, initialTime: _time); if (t != null) setState(() => _time = t); })), const SizedBox(width: 10), Expanded(child: _field(_wage, 'Wage (₹)', Icons.payments_outlined, number: true))]),
-        const SizedBox(height: 10),
-        Row(children: [Expanded(child: _field(_km, 'KM (Kilometers)', Icons.route_outlined, number: true)), const SizedBox(width: 10), Expanded(child: _field(_plates, 'Plates / Box', Icons.groups_2_outlined, number: true, integer: true))]),
-        const SizedBox(height: 10),
-        _field(_charges, 'Other Charges (₹)', Icons.receipt_long_outlined, number: true),
-        const SizedBox(height: 10),
-        _field(_note, 'Notes (Optional)', Icons.edit_note_rounded, maxLines: 2),
-        const SizedBox(height: 15),
-        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: scheme.primary.withOpacity(.075), borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('SUMMARY', style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w900, letterSpacing: .4)),
-          const SizedBox(height: 9), _summaryLine('Wage', _wageValue), _summaryLine('TA (${_kmValue.toStringAsFixed(_kmValue % 1 == 0 ? 0 : 1)} KM × ₹3)', _ta), _summaryLine('Other charges', _chargesValue),
-          Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Divider(color: scheme.primary.withOpacity(.18))),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Total', style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w900, fontSize: 18)), Text('₹${_total.toStringAsFixed(0)}', style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w900, fontSize: 20))]),
-        ])),
-        const SizedBox(height: 17),
-        SizedBox(height: 54, child: FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.add_rounded, size: 24), label: Text(_saving ? 'Creating...' : 'Create Work', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)))),
+    final p = CpPalette.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Create a work', style: CpText.title(context)),
+      const SizedBox(height: 4),
+      Text('Record a new catering booking', style: CpText.caption(context)),
+      const SizedBox(height: CpSpace.xl),
+      _label('Venue'),
+      _field(_venue, 'Venue / site name', Icons.location_city_outlined),
+      const SizedBox(height: 12),
+      _field(_location, 'Place / location', Icons.place_outlined),
+      const SizedBox(height: CpSpace.xl),
+      _label('Schedule'),
+      Row(children: [
+        Expanded(child: _selectBox(Icons.calendar_month_outlined, '${_date.day.toString().padLeft(2, '0')}/${_date.month.toString().padLeft(2, '0')}/${_date.year}', () async {
+          final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2000), lastDate: DateTime(2100));
+          if (d != null) setState(() => _date = d);
+        })),
+        const SizedBox(width: 10),
+        Expanded(child: _selectBox(Icons.access_time_rounded, _time.format(context), () async {
+          final t = await showTimePicker(context: context, initialTime: _time);
+          if (t != null) setState(() => _time = t);
+        })),
       ]),
-    );
+      const SizedBox(height: 12),
+      _dropdown(Icons.celebration_outlined, _eventType, ['Wedding', 'Reception', 'Birthday', 'Corporate', 'Other'], (v) => setState(() => _eventType = v)),
+      const SizedBox(height: CpSpace.xl),
+      _label('Billing'),
+      Row(children: [
+        Expanded(child: _field(_wage, 'Wage (₹)', Icons.payments_outlined, number: true)),
+        const SizedBox(width: 10),
+        Expanded(child: _field(_km, 'Kilometers', Icons.route_outlined, number: true)),
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: _field(_plates, 'Plates / box', Icons.groups_2_outlined, number: true, integer: true)),
+        const SizedBox(width: 10),
+        Expanded(child: _field(_charges, 'Other (₹)', Icons.receipt_long_outlined, number: true)),
+      ]),
+      const SizedBox(height: 12),
+      _field(_note, 'Notes (optional)', Icons.edit_note_rounded, maxLines: 2),
+      const SizedBox(height: CpSpace.xl),
+      CpCard(
+        color: p.brandSoft,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('SUMMARY', style: TextStyle(color: p.brand, fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 1.1)),
+          const SizedBox(height: 10),
+          _summaryLine('Wage', _wageValue),
+          _summaryLine('TA (${_kmValue.toStringAsFixed(_kmValue % 1 == 0 ? 0 : 1)} KM × ₹3)', _ta),
+          _summaryLine('Other charges', _chargesValue),
+          Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Divider(color: p.brand.withOpacity(.2))),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('Total', style: TextStyle(color: p.brand, fontWeight: FontWeight.w800, fontSize: 16)),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 150),
+              child: Text(cpMoney(_total), key: ValueKey<double>(_total), style: TextStyle(color: p.brand, fontWeight: FontWeight.w800, fontSize: 22, letterSpacing: -.6)),
+            ),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: CpSpace.xl),
+      FilledButton.icon(
+        onPressed: _saving ? null : _save,
+        icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check_rounded, size: 22),
+        label: Text(_saving ? 'Creating…' : 'Create work'),
+      ),
+    ]);
   }
 
+  Widget _label(String text) => Padding(padding: const EdgeInsets.only(left: 2, bottom: 10), child: Text(text.toUpperCase(), style: CpText.overline(context)));
+
   Widget _field(TextEditingController controller, String label, IconData icon, {bool number = false, bool integer = false, int maxLines = 1}) => TextField(
-    controller: controller, maxLines: maxLines, keyboardType: number ? TextInputType.numberWithOptions(decimal: !integer) : TextInputType.text,
-    decoration: InputDecoration(prefixIcon: Icon(icon, size: 21), labelText: label, filled: true, contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.circular(17))),
-  );
-  Widget _selectBox(IconData icon, String value, VoidCallback onTap) => InkWell(onTap: onTap, borderRadius: BorderRadius.circular(16), child: InputDecorator(decoration: InputDecoration(prefixIcon: Icon(icon, size: 20), border: OutlineInputBorder(borderRadius: BorderRadius.circular(17)), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14)), child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis)));
-  Widget _dropdown(IconData icon, String value, List<String> values, ValueChanged<String> onChanged) => DropdownButtonFormField<String>(value: value, decoration: InputDecoration(prefixIcon: Icon(icon, size: 20), border: OutlineInputBorder(borderRadius: BorderRadius.circular(17)), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14)), items: values.map((v) => DropdownMenuItem(value: v, child: Text(v, style: const TextStyle(fontSize: 13)))).toList(), onChanged: (v) { if (v != null) onChanged(v); });
-  Widget _summaryLine(String label, double value) => Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Expanded(child: Text(label, style: const TextStyle(fontSize: 14))), Text('₹${value.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))]));
+        controller: controller,
+        maxLines: maxLines,
+        textCapitalization: number ? TextCapitalization.none : TextCapitalization.words,
+        keyboardType: number ? TextInputType.numberWithOptions(decimal: !integer) : TextInputType.text,
+        decoration: InputDecoration(prefixIcon: Icon(icon, size: 20), labelText: label),
+      );
+
+  Widget _selectBox(IconData icon, String value, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(CpRadius.field),
+        child: InputDecorator(
+          decoration: InputDecoration(prefixIcon: Icon(icon, size: 20), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16)),
+          child: Text(value, style: CpText.body(context).copyWith(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+        ),
+      );
+
+  Widget _dropdown(IconData icon, String value, List<String> values, ValueChanged<String> onChanged) => DropdownButtonFormField<String>(
+        value: value,
+        isExpanded: true,
+        decoration: InputDecoration(prefixIcon: Icon(icon, size: 20), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14)),
+        items: values.map((v) => DropdownMenuItem(value: v, child: Text(v, style: CpText.body(context).copyWith(fontWeight: FontWeight.w600)))).toList(),
+        onChanged: (v) { if (v != null) onChanged(v); },
+      );
+
+  Widget _summaryLine(String label, double value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Expanded(child: Text(label, style: CpText.body(context).copyWith(color: CpPalette.of(context).muted))),
+          Text(cpMoney(value), style: CpText.amount(context, size: 14)),
+        ]),
+      );
 
   Future<void> _save() async {
     if (_venue.text.trim().isEmpty || _location.text.trim().isEmpty) {

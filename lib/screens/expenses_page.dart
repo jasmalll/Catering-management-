@@ -3,6 +3,8 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import '../providers/catering_provider.dart';
 import '../models/catering_models.dart';
+import '../theme/cp_design.dart';
+import '../widgets/cp_widgets.dart';
 import 'calendar_page.dart';
 
 class ExpensesPage extends StatefulWidget {
@@ -53,13 +55,19 @@ class _ExpensesPageState extends State<ExpensesPage> {
     super.dispose();
   }
 
+  Color _categoryColor(CpPalette p, String category) {
+    switch (category.toLowerCase()) {
+      case 'travel': return p.info;
+      case 'food': return p.warning;
+      case 'uniform': return p.brand;
+      default: return p.muted;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CateringProvider>();
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final muted = isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+    final p = CpPalette.of(context);
 
     // Dynamic categories list
     final Set<String> categoriesSet = {'All', 'Travel', 'Food', 'Uniform', 'Other'};
@@ -74,566 +82,153 @@ class _ExpensesPageState extends State<ExpensesPage> {
     final filteredExpenses = provider.expenses.reversed.where((item) {
       final matchesSearch = item.title.toLowerCase().contains(searchQuery.toLowerCase()) ||
           item.subNote.toLowerCase().contains(searchQuery.toLowerCase());
-
       if (!matchesSearch) return false;
-
       if (selectedFilter.toLowerCase() == 'all') return true;
       return item.category.toLowerCase() == selectedFilter.toLowerCase();
     }).toList();
 
+    final total = provider.totalExpenses;
+    final byCategory = provider.expenseByCategory;
+    final hasFilters = searchQuery.trim().isNotEmpty || selectedFilter != 'All';
+
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-
       body: SafeArea(
-        child: SingleChildScrollView(
-
-          controller: _scrollController,
-
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Header Row
-              Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withOpacity(isDark ? 0.18 : 0.12),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(Icons.account_balance_wallet_rounded, color: scheme.primary, size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Expenses',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.6,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Track daily & catering expenses',
-                          style: TextStyle(fontSize: 13, color: muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Calendar Navigation
-                  Container(
-                    decoration: BoxDecoration(
-                      color: theme.cardColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: scheme.outline.withOpacity(0.35)),
-                    ),
-                    child: IconButton(
-                      tooltip: 'Open calendar',
-                      icon: const Icon(Icons.calendar_month_rounded, size: 20),
-                      color: scheme.onSurface,
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const CalendarPage()),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              // Month Selector Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Your spendings',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: theme.cardColor,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: scheme.outline.withOpacity(0.35)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.calendar_today_rounded, size: 13, color: scheme.primary),
-                        const SizedBox(width: 6),
-                        Text(
-                          currentMonthText,
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: scheme.onSurface),
-                        ),
-                        const SizedBox(width: 3),
-                        Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: muted),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // 2. Search Field & Tune Icon
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: theme.cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: scheme.outline.withOpacity(0.35)),
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: (val) => setState(() => searchQuery = val),
-                        style: TextStyle(fontSize: 14, color: scheme.onSurface),
-                        decoration: InputDecoration(
-                          hintText: 'Search expenses...',
-                          hintStyle: TextStyle(fontSize: 13, color: muted.withOpacity(0.7)),
-                          prefixIcon: Icon(Icons.search_rounded, color: muted, size: 22),
-                          suffixIcon: searchQuery.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'Clear search',
-                                  icon: Icon(Icons.close_rounded, color: muted, size: 18),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() => searchQuery = '');
-                                  },
-                                ),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 15),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    height: 52,
-                    width: 52,
-                    decoration: BoxDecoration(
-                      color: theme.cardColor,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: scheme.outline.withOpacity(0.35)),
-                    ),
-                    child: Icon(Icons.tune_rounded, color: scheme.onSurface, size: 20),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // 3. Category Filter Chips (Horizontal Scrollable)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: allCategoryFilters.map((category) {
-                    final isSelected = selectedFilter.toLowerCase() == category.toLowerCase();
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () => setState(() => selectedFilter = category),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: isSelected ? scheme.primary : theme.cardColor,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isSelected ? scheme.primary : scheme.outline.withOpacity(0.35),
-                            ),
-                          ),
-                          child: Text(
-                            category,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected
-                                  ? (isDark ? Colors.black : Colors.white)
-                                  : scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // 4. Financial Overview (2x2 Grid)
-              Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildMetricCard(
-                          icon: Icons.receipt_long_rounded,
-                          title: 'Total Expenses',
-                          value: '₹${provider.totalExpenses.toStringAsFixed(0)}',
-                          iconBg: Colors.redAccent.withOpacity(0.12),
-                          iconColor: Colors.redAccent,
-                          isDark: isDark,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _buildMetricCard(
-                          icon: Icons.format_list_bulleted_rounded,
-                          title: 'Total Records',
-                          value: '${provider.expenses.length}',
-                          iconBg: Colors.blue.withOpacity(0.12),
-                          iconColor: Colors.blueAccent,
-                          isDark: isDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildMetricCard(
-                          icon: Icons.directions_bus_filled_rounded,
-                          title: 'Travel Trips',
-                          value: '${provider.travelCount}',
-                          iconBg: Colors.teal.withOpacity(0.12),
-                          iconColor: Colors.teal,
-                          isDark: isDark,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _buildMetricCard(
-                          icon: Icons.restaurant_rounded,
-                          title: 'Food Entries',
-                          value: '${provider.foodCount}',
-                          iconBg: Colors.orange.withOpacity(0.12),
-                          iconColor: Colors.orangeAccent,
-                          isDark: isDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // 5. Expense Section Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'All Records',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  Text(
-                    '${filteredExpenses.length} ${filteredExpenses.length == 1 ? 'record' : 'records'}',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: muted),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Expense List / Empty State
-              if (filteredExpenses.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: scheme.outline.withOpacity(0.35)),
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withOpacity(0.10),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.receipt_long_rounded, size: 28, color: scheme.primary),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No expenses found',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: scheme.onSurface),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        searchQuery.isNotEmpty
-                            ? 'Try another search keyword.'
-                            : 'Tap the + button below to add your first expense.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                ...filteredExpenses.map((expense) => _buildExpenseCard(expense, context)),
+        bottom: false,
+        child: Column(children: [
+          CpPageHeader(
+            title: 'Expenses',
+            subtitle: 'Track spending and categories',
+            actions: [
+              CpIconButton(icon: Icons.calendar_month_rounded, tooltip: 'Open calendar', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarPage()))),
             ],
           ),
-        ),
-      ),
-    );
-  }
-  // --- 2x2 Metric Card Tile Widget ---
-  Widget _buildMetricCard({
-    required IconData icon,
-    required String title,
-    required String value,
-    required Color iconBg,
-    required Color iconColor,
-    required bool isDark,
-  }) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: scheme.outline.withOpacity(0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: iconColor, size: 16),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-                color: scheme.onSurface,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- Modernized Expense Card ---
-  Widget _buildExpenseCard(ExpenseItem expense, BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final muted = isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: scheme.outline.withOpacity(0.35)),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.025),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                )
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Top Row: Number, Icon, Title, Amount & Menu
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: scheme.primary.withOpacity(isDark ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  expense.number,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: scheme.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest.withOpacity(0.4),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(expense.icon, size: 16, color: scheme.primary),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  expense.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '₹${expense.amount.toStringAsFixed(0)}',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSurface,
-                ),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Options',
-                padding: EdgeInsets.zero,
-                icon: Icon(Icons.more_vert_rounded, color: muted, size: 20),
-                onSelected: (val) {
-                  if (val == 'edit') {
-                    _showEditExpenseSheet(context, expense);
-                  } else if (val == 'delete') {
-                    _showDeleteDialog(context, expense.id);
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(Icons.edit_outlined, color: Colors.blue),
-                      title: Text('Edit'),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(Icons.delete_outline, color: Colors.red),
-                      title: Text('Delete', style: TextStyle(color: Colors.red)),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Bottom Detail Pill Box: Date, Sub Note & Category Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? scheme.surfaceContainerHighest.withOpacity(0.35) : const Color(0xFFF8FAF8),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: scheme.outline.withOpacity(0.2)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Expanded(
+            child: ListView(
+              controller: _scrollController,
+              physics: const BouncingScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(CpSpace.pagePad, 0, CpSpace.pagePad, 32),
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.calendar_today_rounded, size: 12, color: muted),
-                    const SizedBox(width: 4),
-                    Text(
-                      expense.dateText,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: scheme.onSurface),
-                    ),
-                  ],
-                ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 10),
-                      Icon(Icons.location_on_outlined, size: 13, color: muted),
-                      const SizedBox(width: 3),
-                      Expanded(
-                        child: Text(
-                          expense.subNote,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: muted, fontWeight: FontWeight.w500),
+                CpReveal(
+                  child: CpCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Total expenses', style: CpText.caption(context)),
+                          const SizedBox(height: 6),
+                          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: CpAnimatedAmount(value: total, style: CpText.amount(context, size: 30, color: p.ink))),
+                        ])),
+                        CpChip(label: '${provider.expenses.length} ${provider.expenses.length == 1 ? 'record' : 'records'}', tone: CpTone.neutral, dot: false),
+                      ]),
+                      if (total > 0) ...[
+                        const SizedBox(height: CpSpace.l),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(
+                            height: 8,
+                            child: Row(children: [
+                              for (final e in byCategory.entries)
+                                if (e.value > 0) Expanded(flex: (e.value / total * 1000).round().clamp(1, 1000).toInt(), child: Container(color: _categoryColor(p, e.key))),
+                            ]),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: CpSpace.m),
+                        for (final e in byCategory.entries)
+                          if (e.value > 0) Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(children: [
+                              Container(width: 8, height: 8, decoration: BoxDecoration(color: _categoryColor(p, e.key), borderRadius: BorderRadius.circular(3))),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(e.key, style: CpText.body(context))),
+                              Text(cpMoney(e.value), style: CpText.amount(context, size: 14)),
+                              SizedBox(width: 44, child: Text('${(e.value / total * 100).round()}%', textAlign: TextAlign.end, style: CpText.caption(context))),
+                            ]),
+                          ),
+                      ],
+                    ]),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(isDark ? 0.2 : 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    expense.category,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.primary,
+                const SizedBox(height: CpSpace.m),
+                Row(children: [
+                  Expanded(child: CpCard(padding: const EdgeInsets.all(14), child: CpMetric(label: 'Travel trips', value: '${provider.travelCount}', icon: Icons.directions_bus_outlined, color: p.info))),
+                  const SizedBox(width: CpSpace.m),
+                  Expanded(child: CpCard(padding: const EdgeInsets.all(14), child: CpMetric(label: 'Food entries', value: '${provider.foodCount}', icon: Icons.restaurant_outlined, color: p.warning))),
+                ]),
+                const SizedBox(height: CpSpace.xl),
+                CpSearchField(controller: _searchController, hint: 'Search expenses', onChanged: (value) => setState(() => searchQuery = value)),
+                const SizedBox(height: CpSpace.m),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(children: [
+                    for (final category in allCategoryFilters)
+                      Padding(padding: const EdgeInsets.only(right: 8), child: CpFilterChip(label: category, selected: selectedFilter == category, onTap: () => setState(() => selectedFilter = category))),
+                  ]),
+                ),
+                const SizedBox(height: CpSpace.xl),
+                CpSectionHeader(
+                  title: 'History',
+                  trailing: Text('${filteredExpenses.length} ${filteredExpenses.length == 1 ? 'record' : 'records'}', style: CpText.caption(context)),
+                ),
+                const SizedBox(height: CpSpace.m),
+                if (filteredExpenses.isEmpty)
+                  CpCard(
+                    child: CpEmptyState(
+                      icon: hasFilters ? Icons.search_off_rounded : Icons.receipt_long_outlined,
+                      title: hasFilters ? 'No matching expenses' : 'No expenses yet',
+                      message: hasFilters ? 'Try another keyword or category.' : 'Tap the + button below to add your first expense.',
                     ),
-                  ),
-                ),
+                  )
+                else
+                  ...List.generate(filteredExpenses.length, (i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: CpReveal(index: i < 8 ? i : 0, child: _buildExpenseCard(filteredExpenses[i], context)),
+                      )),
               ],
             ),
           ),
-        ],
+        ]),
       ),
     );
   }
+
+  Widget _buildExpenseCard(ExpenseItem expense, BuildContext context) {
+    final p = CpPalette.of(context);
+    final color = _categoryColor(p, expense.category);
+    return CpCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+      child: Row(children: [
+        CpIconBadge(icon: expense.icon, color: color, size: 42),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(expense.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.body(context).copyWith(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -.2)),
+          const SizedBox(height: 3),
+          Text(expense.subNote.trim().isEmpty ? expense.dateText : '${expense.dateText}  ·  ${expense.subNote}', maxLines: 1, overflow: TextOverflow.ellipsis, style: CpText.caption(context)),
+          const SizedBox(height: 6),
+          CpChip(label: expense.category, tone: CpTone.neutral),
+        ])),
+        const SizedBox(width: 8),
+        Text(cpMoney(expense.amount), style: CpText.amount(context, size: 16)),
+        PopupMenuButton<String>(
+          tooltip: 'Options',
+          padding: EdgeInsets.zero,
+          icon: Icon(Icons.more_vert_rounded, color: p.muted, size: 20),
+          onSelected: (val) {
+            if (val == 'edit') {
+              _showEditExpenseSheet(context, expense);
+            } else if (val == 'delete') {
+              _showDeleteDialog(context, expense.id);
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(value: 'edit', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.edit_outlined, color: p.info), title: const Text('Edit'))),
+            PopupMenuItem(value: 'delete', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.delete_outline, color: p.danger), title: Text('Delete', style: TextStyle(color: p.danger)))),
+          ],
+        ),
+      ]),
+    );
+  }
+
   // --- ADD EXPENSE BOTTOM SHEET ---
   void _showAddExpenseSheet(BuildContext context) {
     final titleController = TextEditingController();
@@ -722,7 +317,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
-                      color: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
+                      color: CpPalette.of(context).surfaceAlt,
                       border: Border.all(color: scheme.outline.withOpacity(0.35)),
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -935,7 +530,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
-                      color: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
+                      color: CpPalette.of(context).surfaceAlt,
                       border: Border.all(color: scheme.outline.withOpacity(0.35)),
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -1072,7 +667,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
         hintStyle: TextStyle(fontSize: 12, color: isDark ? Colors.grey[600] : Colors.grey[400]),
         prefixIcon: icon != null ? Icon(icon, size: 18, color: scheme.primary) : null,
         filled: true,
-        fillColor: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
+        fillColor: CpPalette.of(context).surfaceAlt,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -1095,7 +690,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
       labelText: label,
       labelStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280)),
       filled: true,
-      fillColor: isDark ? scheme.surfaceContainerHighest.withOpacity(0.3) : const Color(0xFFF8FAF8),
+      fillColor: CpPalette.of(context).surfaceAlt,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -1127,7 +722,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () {
